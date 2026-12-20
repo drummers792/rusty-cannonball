@@ -190,9 +190,9 @@ const USES=[
  {item:'pearl',room:'4,1',x0:430,x1:610,fn:()=>{flags.trade=true;G.inv.push('springBucket');say('sal',"A moon pearl! I'll trade ye this tin pail. Fill it at the spring on Gullwatch Path. Seawater won't set the island slag like springwater does.");}},
  {item:'springBucket',room:'cliff',x0:115,x1:220,fn:()=>{G.inv.push('water');say('rusty',"Cold as the deep! That ought to put the slag out.");}},
  {item:'water',room:'slag',x0:535,x1:640,fn:()=>{flags.cooled=true;say('rusty',"HSSS! The slag's set into solid rock. I can cross to Cinder Crown.");}},
- {item:'ember',room:'lamp',x0:520,x1:650,fn:()=>{flags.beacon=true;G.inv.push('token');say('bill',"That's the signal! I'll follow in the skiff. Take my brass token: it'll open Ironclad's locker. I nicked the matching stamp years ago.");}},
+ {item:'ember',room:'lamp',x0:520,x1:650,fn:()=>{flags.beacon=true;G.inv.push('token');startCut('beacon');}},
  {item:'token',room:'stores',x0:575,x1:690,fn:()=>{flags.locker=true;G.inv.push('cellKey');say('rusty',"The stamp fits. Here's the key to the brig!");}},
- {item:'cellKey',room:'brig',x0:530,x1:610,fn:()=>{flags.crew=true;say('sal',"Rusty! Ironclad snatched us off the dock after you left. We'll get the others to Bill's skiff. Get our treasure back!");}}
+ {item:'cellKey',room:'brig',x0:530,x1:610,fn:()=>{flags.crew=true;startCut('rescue');}}
 ];
 
 // ---------- state ----------
@@ -200,9 +200,11 @@ const G={mode:'title',room:'2,1',coins:0,taken:{},lives:5,inv:[],t:0,dialog:[],m
 const P={x:400,y:420,vx:0,vy:0,ground:true,face:1,climb:false,anim:'idle',fr:0,ft:0,dead:0,inv:0,act:0,actCb:null,safe:null,flying:false,coyote:0,buffer:0,jumpKey:null};
 const wickC={x:0,y:0};
 function rooms(){return ROOMS[G.room];}
+function roomNPCs(){return (NPCS[G.room]||[]).filter(n=>!n.crew||!flags.crew);}
 function say(who,text){G.dialog.push({who,text});}
 function defuse(){
-  flags.defused=true;SFX.boom();G.shake=30;G.balls=[];
+  flags.defused=true;noise(0.35,0.19);snd(180,0.22,'triangle',70);G.shake=12;G.balls=[];
+  for(let i=0;i<20;i++)G.parts.push({x:642,y:384,vx:(Math.random()-0.5)*6,vy:-Math.random()*4,l:28,c:i%2?'#cad991':'#8fad53'});
   say('rusty',"SPLOOSH! I hurl the whole bucket of grog straight down the Admiral's barrel!");
   say('admiral',"Blub! My powder! My precious powder! You've... hic... soaked my magazine, you rusty little...");
   say('rusty',"Not so explosive now, are ye, Admiral? Stand aside — that treasure belongs to the Cannonball Crew!");
@@ -213,7 +215,7 @@ function hint(){
   if(!flags.gate)return "The old cave gate's west through the jungle. A parrot dropped a key up in the palm tops — climb the fronds!";
   if(!flags.wick)return "Something's been whimpering in that cave for days. Poor soul's lost his light.";
   if(!flags.ladder)return "The old fort sits up above the jungle. A good rope over that big branch would get ye up there.";
-  if(!flags.loaded)return "That fort cannon could reach the Admiral's flagship... if it had powder. Smugglers kept kegs in the cave.";
+  if(!flags.loaded&&!flags.sailed)return "That fort cannon could reach the Admiral's flagship... if it had powder. Smugglers kept kegs in the cave.";
   if(!flags.air)return "Follow the coast east of Sal's. The Kestrel carried a diving helmet. A crowbar should open her salvage hatch.";
   if(!flags.trade)return "Look for a moon pearl in the drowned gallery. Sal's been after one for years.";
   if(!flags.cooled)return "Fill Sal's tin pail at Gullwatch Path. The cave's west tunnel leads to a river of slag that needs cooling.";
@@ -222,7 +224,7 @@ function hint(){
   return "Use my token in the Purser's Hold below decks. It opens the locker with the brig key.";
 }
 function talk(n){
-  if(n.crew){say(n.id,"We'll get everybody to the skiff. Ironclad's still got our chest in the cabin!");return;}
+  if(n.crew){say(n.id,"Ironclad locked the brig. The purser keeps the key!");return;}
   if(n.id==='bill'){
     if(G.room==='keeper'){
       say('bill',flags.beacon?"The signal's flying. I'll have the skiff alongside by the time you hit the deck.":"Light the lamp in the next room with a live ember. Once I see the beam, I'll sail the skiff out to meet you.");
@@ -250,7 +252,7 @@ function lightWick(){
 }
 function fireCannon(){
   if(!flags.beacon){say('rusty',"The cannon's ready, but Bill can't follow until I light the lighthouse.");return;}
-  G.mode='cut';G.cut={t:0};P.x=560;P.y=380;
+  P.x=560;P.y=380;startCut('launch');
 }
 function doorsAt(room){
   return DOORS.flatMap(([a,x,b,y,label,allowed,why])=>room===a?[{x,to:b,at:y,label,allowed,why}]:
@@ -265,7 +267,7 @@ function useDoor(d){
 function openMenu(){
   if(!P.ground||P.climb)return;
   const o=[];const near=(x,d=70)=>Math.abs(P.x-x)<d;
-  for(const n of NPCS[G.room]||[]){if(near(n.x,90)&&Math.abs(P.y-n.y)<50){
+  for(const n of roomNPCs()){if(near(n.x,90)&&Math.abs(P.y-n.y)<50){
     if(n.id==='wick'&&!flags.wick)o.push({t:'Light Wick with your fuse',f:lightWick});
     o.push({t:'Talk to '+n.name,f:()=>talk(n)});}}
   if(G.room==='1,0'&&flags.loaded&&near(560,110))o.push({t:'Climb into the cannon',f:fireCannon});
@@ -359,10 +361,12 @@ function updatePlayer(){
   if(P.ground&&!P.dead)P.safe={room:G.room,x:P.x,y:P.y};
 }
 function edges(){
-  if(P.x<0||P.x>W){
-    const left=P.x<0,link=LINKS.find(l=>l[left?1:0]===G.room);
+  const inGate=G.room==='1,1'&&flags.gate&&P.vx<0&&P.x<55;
+  if(P.x<0||P.x>W||inGate){
+    const left=P.x<0||inGate,link=LINKS.find(l=>l[left?1:0]===G.room);
     if(link&&(!link[2]||link[2]())){
-      G.room=link[left?0:1];P.x+=left?W:-W;
+      const from=G.room;G.room=link[left?0:1];
+      P.x=inGate?W-8:from==='0,1'&&G.room==='1,1'?62:P.x+(left?W:-W);
       const next=roomPlats(G.room).find(p=>left?p.x+p.w===W:p.x===0);
       if(next&&P.y>=next.y&&(P.ground||P.y-next.y<24)){P.y=next.y;P.ground=true;P.vy=0;}
       enterRoom();
@@ -441,20 +445,12 @@ function drawBG(t,key=G.room){
     for(let i=0;i<14;i++){cx.fillStyle=i%2?'#2a5e33':'#24502c';cx.beginPath();cx.arc((i*67)%800,60+(i*37)%120,70,0,7);cx.fill();}
     for(let x=40;x<800;x+=140){cx.fillStyle='#3a2a1a';cx.fillRect(x,120,18,300);}
     cx.fillStyle='#2b2f2a';cx.fillRect(0,0,800,40);cx.fillStyle='#5a3a20';cx.fillRect(180,30,260,16);
-    if(!flags.gate){cx.fillStyle='#4a3420';cx.fillRect(0,250,26,170);cx.strokeStyle='#222';cx.lineWidth=3;for(let y=260;y<420;y+=20){cx.beginPath();cx.moveTo(0,y);cx.lineTo(26,y);cx.stroke();}
-      cx.fillStyle='#c9a13a';cx.fillRect(16,330,8,12);}
-    cx.fillStyle='#151515';cx.fillRect(0,240,8,180);
   }else if(b==='fort'){
     cx.fillStyle=grad(0,H,['#0d1838','#3a3f6a']);cx.fillRect(0,0,W,H);
     cx.fillStyle='#fff';for(let i=0;i<50;i++){cx.globalAlpha=0.4+0.6*Math.abs(Math.sin(i*7+t*0.02));cx.fillRect((i*131)%800,(i*57)%250,2,2);}cx.globalAlpha=1;
     cx.fillStyle='#f4ecc0';cx.beginPath();cx.arc(650,80,28,0,7);cx.fill();
     cx.fillStyle='#6d6a66';cx.fillRect(0,300,800,80);for(let x=0;x<800;x+=60)cx.fillRect(x,270,36,30);
     cx.strokeStyle='#4a4744';cx.lineWidth=2;for(let y=300;y<380;y+=20)for(let x=(y/20%2)*30;x<800;x+=60)cx.strokeRect(x,y,60,20);
-    // cannon
-    cx.save();cx.translate(560,350);cx.rotate(-0.35);cx.fillStyle='#2a2a2e';cx.fillRect(-20,-22,130,44);cx.fillStyle='#1a1a1e';cx.beginPath();cx.ellipse(110,0,8,22,0,0,7);cx.fill();
-    cx.fillStyle='#3a3a40';cx.fillRect(10,-24,10,48);cx.fillRect(60,-24,10,48);cx.restore();
-    cx.fillStyle='#6b4520';cx.fillRect(510,350,90,26);cx.fillStyle='#333';cx.beginPath();cx.arc(525,378,14,0,7);cx.arc(585,378,14,0,7);cx.fill();
-    if(flags.loaded){cx.fillStyle='#ffcf5a';cx.font='bold 12px monospace';cx.fillText('LOADED',530,300);}
   }else if(b==='cave'){
     cx.fillStyle='#1d1814';cx.fillRect(0,0,W,H);
     for(let i=0;i<30;i++){cx.fillStyle=i%2?'#2a221c':'#251e18';cx.beginPath();cx.arc((i*97)%800,(i*53)%420,40+(i%4)*15,0,7);cx.fill();}
@@ -472,11 +468,7 @@ function drawBG(t,key=G.room){
       cx.fillStyle='#1a1a1a';cx.font='bold 40px serif';cx.fillText('☠',305,130);
       cx.fillStyle='#5b3b20';cx.fillRect(0,380,800,40);cx.fillStyle='#3a2414';for(let x=0;x<800;x+=50)cx.fillRect(x,380,8,40);}
     else{cx.fillStyle='#4a2e1c';cx.fillRect(0,0,W,H);for(let x=0;x<800;x+=50){cx.fillStyle=x%100?'#50321e':'#45291a';cx.fillRect(x,0,50,420);}
-      cx.fillStyle='#8ab0d0';cx.fillRect(340,80,120,80);cx.strokeStyle='#2a1a10';cx.lineWidth=6;cx.strokeRect(340,80,120,80);cx.beginPath();cx.moveTo(400,80);cx.lineTo(400,160);cx.moveTo(340,120);cx.lineTo(460,120);cx.stroke();
-      // chest
-      cx.fillStyle='#7a4a1e';cx.fillRect(440,380,60,40);cx.fillStyle='#c9a13a';cx.fillRect(440,392,60,5);cx.fillRect(466,392,8,14);
-      if(flags.defused){cx.fillStyle='#ffd84a';for(let i=0;i<6;i++){cx.beginPath();cx.arc(448+i*9,378-Math.abs(Math.sin(t*0.05+i))*4,5,0,7);cx.fill();}
-        cx.fillStyle='#fff';cx.font='bold 13px monospace';cx.textAlign='center';cx.fillText('TREASURE!',470,350);cx.textAlign='left';}}
+      cx.fillStyle='#8ab0d0';cx.fillRect(340,80,120,80);cx.strokeStyle='#2a1a10';cx.lineWidth=6;cx.strokeRect(340,80,120,80);cx.beginPath();cx.moveTo(400,80);cx.lineTo(400,160);cx.moveTo(340,120);cx.lineTo(460,120);cx.stroke();}
   }else{
     const tones={cliff:['#8d6e83','#273c54'],lighthouse:['#332e3b','#807157'],wreck:['#463b3a','#826850'],
       grotto:['#0d5572','#153746'],volcano:['#4c2228','#a44924'],hold:['#291e21','#533928']};
@@ -490,14 +482,17 @@ function drawPlats(){
     for(let x=24;x<W;x+=66)if(x<340||x>540)cx.fillRect(x,400,12,80);
   }
   for(const p of roomPlats(G.room)){
-    if(painted&&p.y>=380&&p.t!=='plank'&&rooms().bg!=='sky'&&rooms().bg!=='pier'){
+    if(painted&&p.y>=380&&p.t!=='plank'&&!(G.room==='slag'&&p.x===258)&&rooms().bg!=='sky'&&rooms().bg!=='pier'){
       cx.fillStyle='rgba(22,19,19,0.42)';cx.fillRect(p.x,p.y+2,p.w,6);
       cx.fillStyle='rgba(238,219,171,0.48)';cx.fillRect(p.x,p.y,p.w,2);continue;
     }
     const t=p.t,h=t==='sand'||t==='grass'||t==='rock'&&p.y>=400||t==='deck'||t==='stone'&&p.w>=800?H-p.y:t==='frond'?10:14;
     if(t==='sand'){cx.fillStyle='#e8cf8f';cx.fillRect(p.x,p.y,p.w,h);cx.fillStyle='#d4b670';for(let x=p.x;x<p.x+p.w;x+=23)cx.fillRect(x,p.y+10+(x%3)*8,6,3);}
     else if(t==='grass'){cx.fillStyle='#5a3e22';cx.fillRect(p.x,p.y,p.w,h);cx.fillStyle='#4f9a3a';cx.fillRect(p.x,p.y,p.w,10);}
-    else if(t==='rock'){cx.fillStyle='#5a5048';cx.fillRect(p.x,p.y,p.w,h);cx.fillStyle='#7a6e62';cx.fillRect(p.x,p.y,p.w,5);}
+    else if(t==='rock'){
+      if(G.room==='slag'&&p.x===258){drawCooledSlag(p);continue;}
+      cx.fillStyle='#5a5048';cx.fillRect(p.x,p.y,p.w,h);cx.fillStyle='#7a6e62';cx.fillRect(p.x,p.y,p.w,5);
+    }
     else if(t==='stone'){cx.fillStyle='#8a8680';cx.fillRect(p.x,p.y,p.w,h);cx.strokeStyle='#5a5650';cx.lineWidth=2;for(let x=p.x;x<p.x+p.w;x+=40)cx.strokeRect(x,p.y,40,Math.min(h,20));}
     else if(t==='frond'){
       cx.fillStyle='#29452b';cx.beginPath();cx.ellipse(p.x+p.w/2,p.y+4,p.w/2+4,8,0,0,7);cx.fill();
@@ -507,6 +502,10 @@ function drawPlats(){
     else if(t==='deck'){cx.fillStyle='#8a5e34';cx.fillRect(p.x,p.y,p.w,h);cx.strokeStyle='#5b3b20';for(let x=p.x;x<p.x+p.w;x+=60){cx.beginPath();cx.moveTo(x,p.y);cx.lineTo(x,H);cx.stroke();}}
     else{cx.fillStyle=t==='plank'?'#b8844c':t==='shelf'?'#7a4e2a':'#9a6a3c';cx.fillRect(p.x,p.y,p.w,12);cx.fillStyle='rgba(0,0,0,0.3)';cx.fillRect(p.x,p.y+10,p.w,3);
       cx.strokeStyle='#4a2c14';cx.lineWidth=1;for(let x=p.x+30;x<p.x+p.w;x+=30){cx.beginPath();cx.moveTo(x,p.y);cx.lineTo(x,p.y+12);cx.stroke();}}
+    if(t==='plank'){
+      cx.fillStyle='#49332a';cx.fillRect(p.x+6,p.y+10,12,12);cx.fillRect(p.x+p.w-18,p.y+10,12,12);
+      cx.fillStyle='#d6b37d';for(const x of [p.x+9,p.x+p.w-16])for(let i=0;i<3;i++)cx.fillRect(x+i*3,p.y-1,2,15);
+    }
     if(t!=='frond'){
       cx.fillStyle='rgba(251,224,161,0.45)';cx.fillRect(p.x,p.y,p.w,2);
     }
@@ -516,59 +515,178 @@ function drawPlats(){
     if(h[4]==='water'){cx.fillStyle='rgba(30,90,140,0.85)';cx.fillRect(h[0],h[1],h[2],H-h[1]);cx.fillStyle='rgba(255,255,255,0.4)';for(let x=0;x<800;x+=30)cx.fillRect(x+(G.t%30),h[1]+2,14,2);}
     if(h[4]==='lava'){
       cx.fillStyle=grad(420,H,['#ffcf56','#cb4b23','#7f251e']);cx.fillRect(h[0],420,h[2],60);
-      cx.fillStyle='#ffef81';for(let x=h[0]+12;x<h[0]+h[2]-12;x+=25)cx.fillRect(x,427+Math.sin(G.t*0.08+x)*4,12,2);
+      for(let i=0;i<23;i++){
+        const x=h[0]+(i*53+G.t*0.35)%(h[2]-14),y=424+(i*13)%50;
+        cx.fillStyle=i%3?'rgba(255,178,66,0.48)':'#ffef81';
+        cx.fillRect(x,y+Math.sin(G.t*0.08+i)*3,4+i%11,2);
+      }
     }
   }
   const l=ladderRect(G.room);
   if(l){cx.strokeStyle='#c2a060';cx.lineWidth=4;cx.beginPath();cx.moveTo(l.x+4,l.y);cx.lineTo(l.x+4,l.y+l.h);cx.moveTo(l.x+l.w-4,l.y);cx.lineTo(l.x+l.w-4,l.y+l.h);cx.stroke();
     cx.lineWidth=3;for(let y=l.y+10;y<l.y+l.h;y+=18){cx.beginPath();cx.moveTo(l.x+4,y);cx.lineTo(l.x+l.w-4,y);cx.stroke();}}
 }
+function drawCooledSlag(p){
+  cx.fillStyle=grad(p.y,H,['#786778','#352f3b','#1b1924']);cx.fillRect(p.x,p.y,p.w,H-p.y);
+  const im=paintedBG('slag');
+  if(im){cx.globalAlpha=0.8;cx.drawImage(im,2,429,255,51,p.x,p.y+7,p.w,H-p.y-7);cx.globalAlpha=1;}
+  cx.fillStyle='#aea0a5';cx.fillRect(p.x,p.y,p.w,3);
+  cx.strokeStyle='#231d29';cx.lineWidth=2;
+  for(let i=1;i<12;i++){
+    const x=p.x+i*23,y=p.y+17+(i*13)%24;
+    cx.beginPath();cx.moveTo(x,p.y+3);cx.lineTo(x-9,y-8);cx.lineTo(x+4,y);
+    cx.lineTo(x-6,H);cx.moveTo(x+4,y);cx.lineTo(x+19,y+5);cx.stroke();
+  }
+}
 function sign(text,x,y,color='#ffe4a6'){
+  if(G.mode==='cut')return;
   cx.font='bold 12px monospace';cx.textAlign='center';
   const w=cx.measureText(text).width+18;x=Math.max(w/2+4,Math.min(W-w/2-4,x));
   cx.fillStyle='rgba(21,15,16,0.84)';cx.fillRect(x-w/2,y-14,w,21);
   cx.fillStyle=color;cx.fillText(text,x,y);cx.textAlign='left';
 }
+function shape(points,color){
+  cx.beginPath();cx.moveTo(...points[0]);for(const p of points.slice(1))cx.lineTo(...p);cx.closePath();
+  if(color){cx.fillStyle=color;cx.fill();}
+}
+function drawCaveGate(){
+  const im=paintedBG('1,1');
+  if(im&&!flags.gate){sign('LOCKED CAVE GATE',90,166);return;}
+  const arch=[[20,247],[20,217],[30,199],[43,185],[63,183],[81,193],[96,213],[104,238],[104,375],[92,399],[81,417],[47,417],[35,397],[25,361],[20,314]];
+  shape(arch,grad(188,420,['#111716','#181d13','#2b2721']));
+  cx.save();cx.clip();
+  if(im){
+    cx.globalAlpha=0.42;cx.imageSmoothingEnabled=false;cx.drawImage(im,126,345,50,70,20,185,86,235);cx.globalAlpha=1;
+  }
+  if(flags.gate){
+    shape([[30,212],[55,196],[75,207],[85,237],[83,374],[76,409],[44,410],[31,362]],'#141915');
+    shape([[41,405],[77,400],[85,419],[38,419]],'#3b4130');
+    if(im)cx.drawImage(im,38,220,55,180,87,216,14,178);
+    else shape([[87,215],[103,230],[103,377],[87,396]],'#695137');
+  }else{
+    for(let x=20;x<105;x+=13){cx.fillStyle=x%2?'#5a432e':'#473523';cx.fillRect(x,185,10,235);}
+    cx.fillStyle='#292b23';cx.fillRect(21,267,83,8);cx.fillRect(21,346,83,8);
+  }
+  cx.restore();
+  sign(flags.gate?'‹ INTO THE CAVE':'LOCKED CAVE GATE',90,166);
+}
+function drawBrigGate(){
+  const im=paintedBG('brig');
+  if(flags.crew){
+    cx.save();
+    shape([[630,159],[766,92],[766,400],[630,412]]);cx.clip();
+    cx.fillStyle=grad(100,420,['#17171a','#27242a','#353039']);cx.fillRect(628,92,140,330);
+    if(im){
+      cx.imageSmoothingEnabled=false;
+      cx.globalAlpha=0.68;cx.drawImage(im,350,108,87,172,629,94,140,290);
+      cx.globalAlpha=0.6;cx.drawImage(im,626,413,140,40,628,374,140,40);
+    }
+    cx.restore();
+    shape([[765,93],[789,112],[790,397],[765,401]],'#262b33');
+    for(const x of [767,775,782,788]){cx.fillStyle='#687181';cx.fillRect(x,113,2,287);}
+    sign('CELL OPEN',699,292);
+  }else{
+    if(!im)for(let x=628;x<W;x+=14){cx.fillStyle='#5b6170';cx.fillRect(x,100,5,320);}
+    sign('LOCKED BRIG',577,348);
+  }
+}
 function drawChest(x,y,open){
-  cx.fillStyle='#211810';cx.fillRect(x-32,y-39,64,39);cx.fillStyle='#79502b';cx.fillRect(x-29,y-36,58,33);
-  cx.fillStyle='#d2a34f';cx.fillRect(x-29,y-27,58,4);cx.fillRect(x-5,y-27,10,11);
-  if(open){cx.fillStyle='#ffdb64';for(let i=0;i<6;i++){cx.beginPath();cx.arc(x-22+i*9,y-38-Math.abs(Math.sin(G.t*0.05+i))*4,5,0,7);cx.fill();}}
+  if(open){
+    shape([[x-31,y-29],[x-25,y-61],[x+28,y-61],[x+34,y-31]],'#211810');
+    shape([[x-26,y-31],[x-21,y-56],[x+24,y-56],[x+29,y-31]],'#654022');
+    cx.fillStyle='#24191a';cx.fillRect(x-29,y-34,58,8);cx.fillStyle='#ffdb64';
+    for(let i=0;i<6;i++){cx.beginPath();cx.arc(x-21+i*9,y-36-Math.abs(Math.sin(G.t*0.05+i))*4,4,0,7);cx.fill();}
+  }
+  cx.fillStyle='#211810';cx.fillRect(x-32,y-(open?29:39),64,open?29:39);
+  cx.fillStyle=grad(y-39,y,['#b07a44','#654026','#3c251b']);cx.fillRect(x-29,y-(open?27:36),58,open?24:33);
+  cx.fillStyle='#a9793d';
+  for(const dx of [-23,19])cx.fillRect(x+dx,y-(open?27:36),4,31-(open?9:0));
+  cx.fillRect(x-29,y-27,58,3);cx.fillRect(x-5,y-27,10,11);
+  cx.fillStyle='#3a2a23';cx.fillRect(x-1,y-23,2,4);
+}
+function drawCannon(x,y,angle,flip,wet){
+  cx.save();cx.translate(x,y);if(flip)cx.scale(-1,1);
+  cx.fillStyle='#63442d';cx.fillRect(-37,-25,76,24);
+  for(const dx of [-27,28]){cx.fillStyle='#242226';cx.beginPath();cx.arc(dx,-9,12,0,7);cx.fill();cx.fillStyle='#78543a';cx.fillRect(dx-3,-12,6,6);}
+  cx.translate(0,-29);cx.rotate(angle);
+  shape([[-33,-16],[75,-13],[89,-15],[89,15],[75,13],[-33,18]],grad(-16,18,wet?['#657271','#374446','#262b31']:['#777780','#3f4049','#222229']));
+  cx.fillStyle='#8d7a5a';cx.fillRect(-24,-17,6,34);cx.fillRect(43,-14,5,28);cx.fillRect(76,-16,8,32);
+  cx.fillStyle='#171619';cx.beginPath();cx.ellipse(88,0,6,13,0,0,7);cx.fill();
+  cx.restore();
+}
+function drawLens(x,y,r,t,on,angle){
+  const pulse=0.75+Math.sin(t*0.075)*0.17;
+  if(on){
+    cx.save();cx.translate(x,y);cx.rotate(angle);cx.globalAlpha=pulse;
+    const ray=cx.createLinearGradient(0,0,610,0);ray.addColorStop(0,'rgba(255,243,177,0.68)');ray.addColorStop(1,'rgba(255,208,117,0)');
+    shape([[0,-r/3],[620,-r-16],[620,r+16],[0,r/3]],ray);cx.restore();
+  }
+  const halo=cx.createRadialGradient(x,y,2,x,y,r*(on?2:1));
+  halo.addColorStop(0,on?'rgba(255,253,221,0.97)':'rgba(17,22,32,0.74)');
+  halo.addColorStop(1,on?'rgba(255,172,66,0)':'rgba(17,22,32,0)');
+  cx.fillStyle=halo;cx.fillRect(x-r*2,y-r*2,r*4,r*4);
 }
 function drawFixtures(){
   const key=G.room,t=G.t;
-  if(key==='1,0'&&paintedBG(key)){
-    cx.fillStyle='#372b26';cx.fillRect(518,351,82,26);
-    cx.fillStyle='#231f24';for(const x of [528,590]){cx.beginPath();cx.arc(x,367,13,0,7);cx.fill();}
-    cx.save();cx.translate(560,342);cx.rotate(-0.33);cx.fillStyle='#36353a';cx.fillRect(-29,-18,125,34);cx.fillStyle='#727278';cx.fillRect(8,-19,8,36);cx.fillRect(63,-19,8,36);cx.restore();
-    if(flags.loaded)sign('CANNON LOADED',560,292);
+  const beaconOn=flags.beacon&&!(G.mode==='cut'&&G.cut.kind==='beacon'&&G.cut.t<55);
+  if(key==='1,1')drawCaveGate();
+  if(key==='1,0'){
+    drawCannon(560,380,-0.33,false,false);
+    if(paintedBG(key))sign('SEALED ARCH',68,170);
+    if(flags.loaded||flags.sailed)sign(flags.loaded?'CANNON LOADED':'CANNON SPENT',560,292);
   }
-  if(key==='6,1'){drawChest(470,420,flags.defused);if(flags.defused)sign('CREW TREASURE',470,357);}
+  if(key==='6,1'){
+    drawCannon(727,420,-0.17,true,flags.defused);
+    if(flags.defused){
+      cx.fillStyle='rgba(125,154,82,0.65)';cx.beginPath();cx.ellipse(641,417,26,4,0,0,7);cx.fill();
+      sign('CREW TREASURE',470,339);
+    }
+    drawChest(470,420,flags.defused);
+  }
   if(key==='cliff'){
     cx.fillStyle='#9edfff';cx.fillRect(159,387,9,25);cx.fillStyle='#4eb8db';cx.fillRect(141,409,58,11);
     sign('FRESH SPRING',170,374);
   }
-  if(key==='wreck'&&!flags.hatch){
-    cx.fillStyle='#38271f';cx.fillRect(754,329,46,91);
-    cx.fillStyle='#815538';for(let x=757;x<W;x+=13)cx.fillRect(x,332,9,86);
-    cx.fillStyle='#3e4548';cx.fillRect(754,349,46,7);cx.fillRect(754,395,46,7);
-    sign('JAMMED HATCH',702,321);
+  if(key==='wreck'){
+    const im=paintedBG(key);
+    cx.fillStyle='#4a3228';cx.fillRect(730,322,70,98);cx.fillStyle='#20191b';cx.fillRect(737,331,63,89);
+    if(im){
+      cx.imageSmoothingEnabled=false;
+      cx.drawImage(im,598,248,9,74,730,322,7,98);cx.drawImage(im,606,245,74,8,737,322,63,9);
+      cx.imageSmoothingEnabled=true;
+    }
+    if(flags.hatch){
+      cx.save();shape([[739,334],[757,344],[757,410],[739,418]],'#976542');cx.clip();
+      if(im)cx.drawImage(im,602,247,24,85,739,333,18,86);
+      cx.restore();
+      shape([[757,413],[800,407],[800,420],[742,420]],'#624639');
+    }else{
+      cx.fillStyle='#815538';for(let x=739;x<W;x+=13)cx.fillRect(x,333,10,85);
+      if(im){cx.globalAlpha=0.53;cx.drawImage(im,610,257,62,65,737,331,63,89);cx.globalAlpha=1;}
+      cx.fillStyle='#3e4548';cx.fillRect(737,350,63,7);cx.fillRect(737,395,63,7);
+    }
+    sign(flags.hatch?'OPEN SALVAGE HATCH ›':'JAMMED HATCH',711,306);
   }
-  if(key==='slag'&&!flags.cooled)sign('MOLTEN SLAG',580,362);
+  if(key==='slag')sign(flags.cooled?'SOLID SLAG':'MOLTEN SLAG',465,352);
+  if(key==='cliff'||key==='point'){if(beaconOn)drawLens(665,27,15,t,true,2.96+Math.sin(t*0.018)*0.12);}
+  if(key==='lamp'||key==='keeper'){
+    drawLens(396,53,beaconOn?66:91,t,beaconOn,0.12+Math.sin(t*0.022)*0.26);
+  }
   if(key==='lamp'){
-    if(flags.beacon){const g=cx.createRadialGradient(380,82,12,380,82,185);g.addColorStop(0,'rgba(255,222,137,0.82)');g.addColorStop(1,'rgba(255,172,66,0)');cx.fillStyle=g;cx.fillRect(190,0,380,267);}
-    cx.fillStyle='#b6823d';cx.fillRect(576,373,22,47);cx.fillStyle=flags.beacon?'#ffde77':'#33242a';cx.fillRect(570,362,34,14);
-    sign(flags.beacon?'BEACON LIT':'LAMP IGNITER',588,345);
+    cx.fillStyle='#b6823d';cx.fillRect(576,373,22,47);cx.fillStyle=beaconOn?'#ffde77':'#33242a';cx.fillRect(570,362,34,14);
+    sign(beaconOn?'BEACON LIT':'LAMP IGNITER',588,345);
   }
-  if(key==='stores'){drawChest(633,420,flags.locker);sign('PURSER’S LOCKER',633,363);}
-  if(key==='brig'&&!flags.crew){cx.fillStyle='#36424b';for(let x=620;x<655;x+=12)cx.fillRect(x,295,5,125);sign('LOCKED BRIG',577,348);}
+  if(key==='stores'){drawChest(633,420,flags.locker);sign(flags.locker?'LOCKER OPEN':'PURSER’S LOCKER',633,flags.locker?345:363);}
+  if(key==='brig')drawBrigGate();
   for(const d of doorsAt(key)){
     const y=rooms().plats[0].y;
-    sign((Math.abs(P.x-d.x)<56&&P.ground?'[E] ':'')+d.label,d.x,y-(key==='stores'||key==='brig'?112:58));
+    const near=Math.abs(P.x-d.x)<56&&P.ground,locked=d.allowed&&!d.allowed();
+    sign((near?'[E] ':'')+d.label+(locked?' · LOCKED':''),d.x,y-(key==='stores'||key==='brig'?112:58),locked?'#dfad91':'#ffe4a6');
   }
   for(const [a,b,allowed] of LINKS){
     if(allowed&&!allowed())continue;
-    if(key===a)sign('›',W-20,rooms().plats[0].y-24);
-    if(key===b)sign('‹',20,rooms().plats[0].y-24);
+    if(key===a&&key!=='wreck')sign('›',W-20,rooms().plats[0].y-24);
+    if(key===b&&key!=='1,1')sign('‹',20,rooms().plats[0].y-24);
   }
 }
 function drawImgFeet(img,x,y,flip,alpha=1){if(!img.complete)return;cx.save();cx.globalAlpha=alpha;cx.translate(x,y);if(flip)cx.scale(-1,1);cx.drawImage(img,-img.width/2,-img.height);cx.restore();}
@@ -584,11 +702,13 @@ function drawRusty(x,y,anim,fr,flip,rot=0,underwater=false){
   cx.restore();
 }
 function drawWorld(){
-  const t=G.t;drawBG(t);drawPlats();drawFixtures();
-  for(const it of items)if(it.room===G.room)drawItem(it.id,it.x,it.y);
-  (rooms().coins||[]).forEach((c,i)=>{if(G.taken[G.room+':'+i])return;const s=Math.abs(Math.cos(t*0.06+i));
-    cx.fillStyle='#b8860b';cx.beginPath();cx.ellipse(c[0],c[1],9*s+1,9,0,0,7);cx.fill();cx.fillStyle='#ffd84a';cx.beginPath();cx.ellipse(c[0],c[1],7*s+0.5,7,0,0,7);cx.fill();});
-  for(const n of NPCS[G.room]||[]){
+  const t=G.t,playing=G.mode!=='cut';drawBG(t);drawPlats();drawFixtures();
+  if(playing){
+    for(const it of items)if(it.room===G.room)drawItem(it.id,it.x,it.y);
+    (rooms().coins||[]).forEach((c,i)=>{if(G.taken[G.room+':'+i])return;const s=Math.abs(Math.cos(t*0.06+i));
+      cx.fillStyle='#b8860b';cx.beginPath();cx.ellipse(c[0],c[1],9*s+1,9,0,0,7);cx.fill();cx.fillStyle='#ffd84a';cx.beginPath();cx.ellipse(c[0],c[1],7*s+0.5,7,0,0,7);cx.fill();});
+  }
+  for(const n of roomNPCs()){
     if(n.id==='admiral'&&flags.defused){cx.save();cx.translate(n.x,n.y);cx.rotate(0.25);cx.globalAlpha=0.85;drawImgFeet(IMG.admiral,0,0,false);cx.restore();
       cx.fillStyle='#7cc23a';cx.beginPath();cx.arc(n.x-30,n.y-110+Math.sin(t*0.1)*4,4,0,7);cx.fill();continue;}
     let bob=n.id==='wick'?Math.sin(t*0.05)*1:0;
@@ -598,8 +718,7 @@ function drawWorld(){
   }
   for(const rat of rooms().rats||[])drawImgFeet(IMG.rat,rat.x,420+Math.abs(Math.sin(t*0.2))*-2,rat.v>0);
   for(const b of G.balls){cx.fillStyle='#222';cx.beginPath();cx.arc(b.x,b.y,10,0,7);cx.fill();cx.fillStyle='#666';cx.beginPath();cx.arc(b.x-3,b.y-3,3,0,7);cx.fill();}
-  // player
-  if(G.mode!=='cut'||G.cut.t>=60){
+  if(playing){
     if(P.dead){const f=P.dead<20?1:P.dead<55?2:P.dead<90?3:4;drawRusty(P.x,P.y,'act',f,P.face<0);}
     else if(!(P.inv>0&&Math.floor(P.inv/5)%2)){
       const rot=P.flying?G.t*0.3:0;drawRusty(P.x,P.y,P.anim,P.fr,P.face<0,rot,rooms().bg==='grotto');}
@@ -665,47 +784,155 @@ const INTRO=[
   {room:'2,1',title:'A CANNONBALL ASHORE',line:"Barnacle Bill found Rusty on the beach. The crew was still in danger. They had one chance to bring them and the treasure home."}
 ];
 const SCENE_TICKS=290,ENDING_TICKS=710;
-function drawStory(ending){
-  const t=G.scene,card=INTRO[Math.floor(t/SCENE_TICKS)],i=Math.floor(t/SCENE_TICKS),p=(t%SCENE_TICKS)/SCENE_TICKS;
-  drawBG(t,ending?'5,1':card.room);
-  const shade=grad(0,H,['rgba(12,10,22,0.83)','rgba(12,10,22,0.05)','rgba(12,10,22,0.52)']);
-  cx.fillStyle=shade;cx.fillRect(0,0,W,H);
-  if(ending){
-    drawImgFeet(IMG.sal,214,425,false);drawImgFeet(IMG.bill,332,425,false);
-    drawRusty(478,425,'idle',Math.floor(t/14)%4,true);
-    drawImgFeet(IMG.wick,548,370+Math.sin(t*0.1)*5,true);drawChest(623,425,true);
-    center('THE CREW SAILS AGAIN',79,34,'#ffd88c');
-    cx.save();cx.beginPath();cx.rect(0,111,W,176);cx.clip();
-    const lines=["The beacon brought Bill's skiff through the reef.","The crew made it out together.","Ironclad’s cannons never fired again.","And the Cannonball Crew?","They sailed home with their treasure —","and one very good story to tell."];
-    lines.forEach((line,j)=>center(line,279+j*47-t*0.63,21,'#fff0cc'));cx.restore();
-  }else{
-    center(card.title,82,34,'#ffd88c');
-    if(i===0){
-      drawChest(460+p*130,422,false);drawImgFeet(IMG.admiral,533+p*130,421+Math.sin(p*18)*3,false);
-      drawImgFeet(IMG.rat,375-p*150,423,true);drawImgFeet(IMG.bill,250-p*105,421,true);
-    }else if(i===1){
-      drawRusty(65+p*690,430-265*Math.sin(p*Math.PI),'jump',1+Math.floor(t/6)%4,false,p*22);
-    }else{
-      drawImgFeet(IMG.bill,314,421,false);drawRusty(148+Math.min(1,p*2)*90,421,p<0.5?'walk':'idle',Math.floor(t/10)%(p<0.5?6:4),false);
+const CUTS={launch:188,beacon:190,rescue:202};
+const unit=v=>Math.max(0,Math.min(1,v));
+const ease=v=>{const u=unit(v);return u*u*(3-2*u);};
+function sceneCamera(zoom,x,y,draw){
+  cx.save();cx.beginPath();cx.rect(0,0,W,H);cx.clip();
+  cx.translate(-unit(x)*W*(zoom-1),-unit(y)*H*(zoom-1));cx.scale(zoom,zoom);
+  draw();cx.restore();
+}
+function sceneShade(alpha){
+  if(alpha<=0)return;
+  cx.fillStyle='rgba(12,9,17,'+unit(alpha)+')';cx.fillRect(0,0,W,H);
+}
+function sceneFrame(title,line,t,duration,skip='skip',captionTime=t){
+  cx.fillStyle='#100c11';cx.fillRect(0,0,W,43);cx.fillRect(0,431,W,H+HUD-431);
+  cx.fillStyle='#b78c51';cx.fillRect(0,43,W,1);cx.fillRect(0,431,W,1);
+  cx.fillStyle='#eec376';cx.fillRect(0,H+HUD-2,W*unit(t/duration),2);
+  center(title,29,19,'#f5d58f','Georgia,serif');
+  if(line){
+    cx.font='19px Georgia,serif';cx.fillStyle='#fff0cc';
+    let visible=Math.floor(Math.max(0,captionTime-9)*1.15);
+    for(const [i,text] of wrap(line,620).entries()){
+      cx.fillText(text.slice(0,Math.max(0,visible)),90,461+i*23);
+      visible-=text.length;
     }
-    cx.fillStyle='rgba(18,12,14,0.88)';cx.fillRect(60,435,680,68);
-    cx.font='20px Georgia,serif';wrap(card.line,620).forEach((line,j)=>center(line,462+j*23,19,'#fff0cc'));
   }
-  cx.fillStyle='#1b120a';cx.fillRect(0,515,W,45);
-  cx.fillStyle='#ce9f57';cx.fillRect(0,515,W*(ending?t/ENDING_TICKS:t/(SCENE_TICKS*INTRO.length)),2);
-  center(ending?'SPACE / E / Esc / tap to continue':'SPACE / E / Esc / tap to skip',544,13,'#f6ead0','monospace');
+  center('SPACE / E / ESC / TAP  ·  '+skip.toUpperCase(),536,12,'#d4bca0','monospace');
+}
+function motes(t,x,y,kind){
+  const smoke=kind==='smoke';
+  for(let i=0;i<(smoke?19:23);i++){
+    const age=(t+i*13)%67,dx=(i%7-3)*2.6;
+    const px=x+dx*age*(smoke?0.24:0.42),py=y-age*(0.6+(i%5)*0.14)+(smoke?0:age*age*0.008);
+    cx.globalAlpha=(1-age/67)*(smoke?0.31:0.87);
+    cx.fillStyle=smoke?'#c0adc0':i%3?'#ffbb56':'#fff3a3';
+    if(smoke){cx.beginPath();cx.ellipse(px,py,8+age*0.22,5+age*0.2,0,0,7);cx.fill();}
+    else cx.fillRect(px,py,i%3+2,i%2+2);
+  }
+  cx.globalAlpha=1;
+}
+function drawStory(ending){
+  const t=G.scene,i=Math.floor(t/SCENE_TICKS),card=INTRO[i],beat=t%SCENE_TICKS,p=beat/SCENE_TICKS;
+  sceneCamera(ending?1.04:1.07,ending?ease(t/ENDING_TICKS):0.1+ease(p)*0.8,0.92,()=>{
+    drawBG(t,ending?'5,1':card.room);
+    cx.fillStyle=grad(0,H,['rgba(10,8,20,0.69)','rgba(10,8,20,0.03)','rgba(10,8,20,0.19)']);cx.fillRect(0,0,W,H);
+    if(ending){
+      drawImgFeet(IMG.sal,214,421+Math.sin(t*0.07)*2,false);drawImgFeet(IMG.bill,332,421+Math.cos(t*0.067)*2,false);
+      drawRusty(478,421,'idle',Math.floor(t/14)%4,true);
+      drawImgFeet(IMG.wick,548,366+Math.sin(t*0.1)*5,true);drawChest(623,421,true);
+      motes(t,620,382,'spark');
+    }else if(i===0){
+      drawChest(460+p*130,419,false);drawImgFeet(IMG.admiral,533+p*130,418+Math.sin(t*0.15)*3,false);
+      drawImgFeet(IMG.rat,375-p*150,419+Math.sin(t*0.2)*3,true);drawImgFeet(IMG.bill,250-p*105,418,true);
+      motes(t,132,388,'smoke');
+    }else if(i===1){
+      const x=53+p*681,y=420-256*Math.sin(p*Math.PI);
+      motes(t,x-38,y,'smoke');drawRusty(x,y,'jump',1+Math.floor(t/6)%4,false,p*22);
+    }else{
+      drawImgFeet(IMG.bill,314,418+Math.sin(t*0.08)*1.4,false);
+      drawRusty(148+ease(p*2)*90,418,p<0.5?'walk':'idle',Math.floor(t/10)%(p<0.5?6:4),false);
+    }
+  });
+  if(ending){
+    cx.save();
+    const lines=["The beacon brought Bill's skiff through the reef.","The crew made it out together.","Ironclad’s cannons never fired again.","They sailed home with their treasure —","and one very good story to tell."];
+    lines.forEach((line,j)=>{
+      const y=268+j*48-t*0.54;
+      cx.globalAlpha=unit(Math.min((y-71)/26,(299-y)/27));
+      if(cx.globalAlpha)center(line,y,21,'#fff0cc');
+    });cx.restore();
+    sceneShade(1-ease(t/30));sceneFrame('THE CREW SAILS AGAIN',null,t,ENDING_TICKS,'continue');
+  }else{
+    sceneShade(Math.max(1-ease(beat/28),ease((beat-SCENE_TICKS+26)/26)));
+    sceneFrame(card.title,card.line,t,SCENE_TICKS*INTRO.length,'skip',beat);
+  }
 }
 function startPlay(){
   G.mode='play';
   say('rusty',"First, find Bill. Then we get our crew back. Arrows walk, hold SPACE for a higher jump, and press E to talk, pick up or use items.");
 }
-function updateCut(){
-  const c=G.cut;c.t++;
-  if(c.t===1){say('rusty',"Right then. In I go, fuse first... Three... two...");}
-  if(c.t===30){SFX.boom();G.shake=35;for(let i=0;i<40;i++)G.parts.push({x:660,y:300,vx:Math.random()*4,vy:-Math.random()*3,l:60,c:i%2?'#ffb030':'#888'});}
-  if(c.t===60){flags.sailed=true;G.room='5,1';P.x=10;P.y=200;P.vx=5.5;P.vy=-5;P.ground=false;P.flying=true;P.somer=true;
+function startCut(kind){G.mode='cut';G.cut={kind,t:0};}
+function drawCut(){
+  const {kind,t}=G.cut;
+  let title,line,local=t;
+  if(kind==='launch'){
+    title='THE FORT CANNON';
+    line=t<88?"Wick, light me up. I’ll see you on the other side!":"That’s the flagship below. Time to stick the landing!";
+    if(t>=88)local=t-88;
+    if(t<88)sceneCamera(1+ease(t/60)*0.15,0.76,0.91,()=>{
+      drawWorld();
+      if(t<60){
+        drawRusty(481+ease(t/55)*77,379-ease((t-29)/26)*23,t<29?'walk':'act',Math.floor(t/9)%(t<29?6:5),false);
+        if(t>=32)motes(t,524,341,'spark');
+      }else{
+        motes(t-60,645,321,'smoke');motes(t-60,646,320,'spark');
+        drawRusty(645+(t-60)*5.1,331-(t-60)*5.7,'jump',1+Math.floor(t/6)%4,false,t*0.19);
+      }
+    });
+    else{
+      const p=unit((t-88)/100),key=p<0.57?'3,1':'5,1';
+      sceneCamera(1.12,1-p,0.38,()=>{
+        drawBG(t,key);
+        const x=80+p*610,y=294-195*Math.sin(p*Math.PI);
+        motes(t,x-34,y+3,'smoke');drawRusty(x,y,'jump',1+Math.floor(t/6)%4,false,t*0.21);
+      });
+      sceneShade(0.7*(1-ease((t-88)/12))+0.68*(1-ease(Math.abs(t-145)/10)));
+    }
+    if(t>=60&&t<71){cx.fillStyle='rgba(255,227,152,'+((71-t)/12)+')';cx.fillRect(0,43,W,388);}
+  }else if(kind==='beacon'){
+    title='A LIGHT THROUGH THE REEF';
+    line=t<104?"The ember catches. Send that light out over the water!":"Bill sees the signal. The skiff will meet us at the flagship.";
+    if(t>=104)local=t-104;
+    if(t<104)sceneCamera(1+ease(t/90)*0.12,0.55,1-ease(t/100)*0.72,()=>{
+      drawWorld();drawRusty(P.x,P.y,'act',Math.floor(t/11)%5,false);
+      if(t>=42)motes(t,587,365,'spark');
+    });
+    else sceneCamera(1.09,0.8,0.05,()=>{
+      cx.translate(0,24);drawBG(t,'point');drawLens(665,27,28,t,true,2.96+Math.sin(t*0.025)*0.19);
+    });
+    sceneShade(0.7*(1-ease(Math.abs(t-104)/13)));
+  }else{
+    title='THE LOWER BRIG';
+    line="We’ll take the ladder to Bill’s skiff. Rusty, the treasure’s still in Ironclad’s cabin!";
+    sceneCamera(1+ease(t/110)*0.08,0.9-ease(t/195)*0.29,0.98,()=>{
+      drawWorld();drawRusty(P.x,P.y,'act',t<40?Math.floor(t/8)%5:0,true);
+      for(const [i,id] of ['bill','sal'].entries()){
+        const start=665+i*70,move=unit((t-i*16-25)/103),climb=ease((t-125-i*14)/70);
+        drawImgFeet(IMG[id],start+(526-start)*ease(move),420-410*climb+(move>0&&move<1?Math.sin(t*0.25+i)*4:0),true);
+      }
+      if(t<53)motes(t,631,319,'spark');
+    });
+  }
+  sceneShade(Math.max(0.65*(1-ease(t/19)),ease((t-CUTS[kind]+16)/16)));
+  sceneFrame(title,line,t,CUTS[kind],'skip',local);
+}
+function finishCut(){
+  const kind=G.cut.kind;G.cut=null;G.mode='play';
+  if(kind==='launch'){
+    flags.sailed=true;flags.loaded=false;G.room='5,1';P.x=10;P.y=200;P.vx=5.5;P.vy=-5;P.ground=false;P.flying=true;P.somer=true;
     P.coyote=P.buffer=0;P.jumpRising=false;P.safe={room:'5,1',x:30,y:420};enterRoom();G.mode='play';
-    say('rusty',"WHEEEEEE— oof! I'm aboard Ironclad's flagship!");}
+    say('rusty',"WHEEEEEE— oof! I'm aboard Ironclad's flagship!");
+  }else if(kind==='beacon')say('bill',"Take my brass token. Its stamp opens Ironclad’s locker. I’ll meet you in the skiff!");
+  else say('rusty',"Crew clear. Now for Ironclad and our chest.");
+}
+function updateCut(skip){
+  const {kind}=G.cut,t=++G.cut.t;
+  if(skip||t>=CUTS[kind]){finishCut();return;}
+  if(kind==='launch'){if(t===31)SFX.fuse();if(t===60)SFX.boom();}
+  if(kind==='beacon'&&t===55)SFX.ok();
+  if(kind==='rescue'&&t===23){snd(155,0.28,'triangle',72);SFX.ok();}
 }
 
 // ---------- main loop ----------
@@ -720,6 +947,8 @@ function step(){
   else if(G.mode==='intro'||G.mode==='ending'){
     const ending=G.mode==='ending',duration=ending?ENDING_TICKS:SCENE_TICKS*INTRO.length;
     if(++G.scene>=duration||pressed.A||pressed.J||pressed.X){if(ending)G.mode='win';else startPlay();}
+    else if(!ending&&G.scene===SCENE_TICKS)SFX.fuse();
+    else if(!ending&&G.scene===2*SCENE_TICKS)SFX.ok();
   }
   else if(G.mode==='menu'){
     const m=G.menu;if(pressed.U)m.sel=(m.sel+m.opts.length-1)%m.opts.length;if(pressed.D)m.sel=(m.sel+1)%m.opts.length;
@@ -727,7 +956,7 @@ function step(){
   }else if(G.mode==='play'){
     if(pressed.A&&!P.dead&&!P.act)openMenu();
     else{updatePlayer();animStep();updateEnemies();}
-  }else if(G.mode==='cut'){updateCut();updateEnemies();}
+  }else if(G.mode==='cut')updateCut(pressed.A||pressed.J||pressed.X);
   else if(G.mode==='win'||G.mode==='over'){if((pressed.A||pressed.J)&&G.t>30)reset();}
   pressed={};
 }
@@ -737,6 +966,7 @@ function render(){
   if(G.shake>0&&G.mode!=='ending'&&G.mode!=='win')cx.translate((Math.random()-.5)*G.shake*0.6,(Math.random()-.5)*G.shake*0.6);
   if(G.mode==='title')drawTitle();
   else if(G.mode==='intro'||G.mode==='ending')drawStory(G.mode==='ending');
+  else if(G.mode==='cut')drawCut();
   else if(G.mode==='win'||G.mode==='over')drawEnd(G.mode==='win');
   else{drawWorld();drawHUD();if(G.mode==='menu')drawMenu();}
   if(G.dialog.length&&G.mode!=='title')drawDialog();

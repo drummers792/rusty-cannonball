@@ -52,25 +52,29 @@ try{
   await send('Emulation.setTouchEmulationEnabled',{enabled:false});
   await send('Emulation.clearDeviceMetricsOverride');
   console.log('Chrome touch: simultaneous Right + Jump and release verified at 390px.');
-  const result=await evaluate(`(${route})()`);
+  const result=await evaluate(`(${route})(${Boolean(shotDir)})`);
   if(shotDir){
     await mkdir(shotDir,{recursive:true});
-    for(const [name,data] of Object.entries(result.shots))await writeFile(shotDir+'/'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
+    for(const name of result.shots){
+      const data=await evaluate('window.routeShots['+JSON.stringify(name)+']');
+      await writeFile(shotDir+'/'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
+    }
   }
   assert.deepEqual(errors,[]);
   assert.equal(result.roomCount,22);
   assert.equal(result.visited.length,22);
   assert.equal(result.mode,'win');
   console.log(`Chrome route: ${result.visited.length} rooms, ${result.coins}/${result.total} optional doubloons on route, ${result.lives} lives, ending reached, 0 page exceptions.`);
-  if(shotDir)console.log(`Saved ${Object.keys(result.shots).length} canvas screenshots to ${shotDir}.`);
+  console.log(`Checked visible pixel changes for ${result.changes} puzzle states.`);
+  if(shotDir)console.log(`Saved ${result.shots.length} canvas screenshots to ${shotDir}.`);
 }finally{
   ws.close();
   await fetch(cdp+'/json/close/'+target.id);
 }
 
-function route(){
-  const shots={},visited=new Set();
-  let action='';
+function route(save){
+  const shots=window.routeShots={},visited=new Set();
+  let action='',changes=0;
   function check(ok,message){
     if(!ok)throw new Error(action+': '+message+' @ '+G.room+' ('+P.x.toFixed(1)+', '+P.y.toFixed(1)+') '+G.mode+' / '+G.inv.join(','));
   }
@@ -85,7 +89,21 @@ function route(){
   function tick(n,keys=''){for(let j=0;j<n;j++)frame(keys);}
   function shot(name){
     check(IMG['bg_'+(ROOMS[G.room].bg)]?.naturalWidth===800,'painted backdrop missing');
-    render();shots[name]=cv.toDataURL('image/png');
+    render();shots[name]=save?cv.toDataURL('image/png'):true;
+  }
+  function statePair(name,rect,change){
+    shot(name+'-before');
+    const before=cx.getImageData(...rect).data;
+    change();
+    shot(name+'-after');
+    const after=cx.getImageData(...rect).data;
+    let n=0;
+    for(let i=0;i<before.length;i+=4){
+      const delta=Math.abs(before[i]-after[i])+Math.abs(before[i+1]-after[i+1])+Math.abs(before[i+2]-after[i+2]);
+      if(delta>30)n++;
+    }
+    check(n>before.length/4*0.08,name+' did not visibly change its scenery');
+    changes++;
   }
   function here(){
     quiet();
@@ -145,14 +163,16 @@ function route(){
   function pick(id){choose('Pick up '+ITEMS[id].name);check(G.inv.includes(id),'item not collected');}
   function use(id){choose('Use / drop '+ITEMS[id].name);check(!items.some(it=>it.room===G.room&&it.id===id),'item dropped instead of used');}
 
-  frame('','J');check(G.mode==='intro','intro did not open');tick(340);shot('intro');
+  frame('','J');check(G.mode==='intro','intro did not open');
+  tick(145);shot('scene-intro-raid');tick(SCENE_TICKS);shot('scene-intro-escape');tick(SCENE_TICKS);shot('scene-intro-ashore');
   frame('','X');check(G.mode==='play','intro could not be skipped');quiet();here();
   walk(130);pick('plank');
-  edge('R','3,1');walk(300);use('plank');walk(720);pick('bucket');
+  edge('R','3,1');walk(300);statePair('pier-bridge',[350,398,180,14],()=>use('plank'));walk(720);pick('bucket');
   edge('R','4,1');walk(520);use('bucket');
   edge('R','cliff');edge('R','point');walk(160);pick('crowbar');walk(280);choose('Wreck steps');
-  walk(710);use('crowbar');edge('R','salvage');
-  walk(340);jump('',60);jump('R',65);walk(490);pick('helmet');walk(700);use('helmet');choose('Dive passage');
+  walk(710);statePair('salvage-hatch',[738,334,62,86],()=>use('crowbar'));edge('R','salvage');
+  walk(340);jump('',60);jump('R',65);walk(490);pick('helmet');walk(700);
+  statePair('dive-entry',[608,345,170,25],()=>use('helmet'));choose('Dive passage');
   edge('R','pearl');walk(655);pick('pearl');edge('L','tide');walk(100);choose('Back: The Salvage Hold');
   edge('L','wreck');walk(100);choose('Back: Windlass Point');edge('L','cliff');edge('L','4,1');
   walk(520);use('pearl');edge('R','cliff');walk(170);use('springBucket');
@@ -162,26 +182,43 @@ function route(){
   walk(660);jump('L',65);walk(512);jump('L',65);walk(372);jump('L',65);walk(232);jump('L',65);walk(125);pick('key');
   walk(45);waitGround();check(G.room==='2,1','did not drop back to beach');
   edge('L','1,1');
-  patrol('L',()=>P.x<310);waitGround();walk(74);use('key');
+  patrol('L',()=>P.x<310);waitGround();walk(74);statePair('jungle-gate',[23,200,78,194],()=>use('key'));
   patrol('R',()=>P.x>655);waitGround();
   walk(665);if(P.y>330)jump('',85);pick('rope');
-  patrol('L',()=>P.x<310);waitGround();walk(300);use('rope');edge('L','0,1');
-  walk(640);choose('Light Wick');tick(53);quiet();here();
+  patrol('L',()=>P.x<310);waitGround();walk(300);statePair('rope-ladder',[282,26,38,300],()=>use('rope'));edge('L','0,1');
+  walk(640);statePair('cave-light',[200,175,300,235],()=>{choose('Light Wick');tick(53);quiet();here();});
   walk(448);jump('L');walk(65);jump('',90);walk(110);pick('powder');
-  edge('L','slag');walk(580);use('water');edge('L','crater');walk(375);jump('',65);jump('R',65);walk(515);pick('ember');
+  edge('L','slag');walk(580);statePair('lava-crossing',[270,421,255,50],()=>use('water'));
+  edge('L','crater');walk(375);jump('',65);jump('R',65);walk(515);pick('ember');
   edge('R','slag');edge('R','0,1');walk(300);jump('R');edge('R','1,1');
   walk(300);tick(235,'U');check(G.room==='1,0'&&P.ground,'fort ladder did not complete');here();
-  walk(550);use('powder');walk(300);tick(235,'D');check(G.room==='1,1'&&P.ground,'jungle ladder did not complete');
+  walk(550);statePair('fort-powder',[501,274,125,25],()=>use('powder'));
+  walk(300);tick(235,'D');check(G.room==='1,1'&&P.ground,'jungle ladder did not complete');
   patrol('R',()=>G.room==='2,1');edge('R','3,1');edge('R','4,1');edge('R','cliff');edge('R','point');edge('R','keeper');edge('R','lamp');
-  walk(580);use('ember');edge('L','keeper');edge('L','point');edge('L','cliff');edge('L','4,1');edge('L','3,1');edge('L','2,1');edge('L','1,1');
+  walk(580);statePair('beacon-lamp',[330,5,182,130],()=>{
+    use('ember');check(G.mode==='cut','beacon scene did not open');
+    tick(76);shot('scene-beacon-ignition');tick(78);shot('scene-beacon-signal');tick(36);quiet();
+    check(G.mode==='play','beacon scene did not finish');
+  });
+  edge('L','keeper');edge('L','point');edge('L','cliff');edge('L','4,1');edge('L','3,1');edge('L','2,1');edge('L','1,1');
   patrol('L',()=>P.x<310);waitGround();
   walk(300);tick(235,'U');check(G.room==='1,0'&&P.ground,'fort ladder did not complete on return');
-  walk(550);choose('Climb into the cannon');tick(1);quiet();tick(59);check(G.room==='5,1','fort cannon did not fire');
+  walk(550);choose('Climb into the cannon');check(G.mode==='cut','launch scene did not open');
+  tick(49);shot('scene-launch-fuse');tick(18);shot('scene-launch-blast');tick(57);shot('scene-launch-flight');
+  frame('','X');check(G.room==='5,1','skipping launch did not land aboard');
   waitGround();here();
   patrol('R',()=>G.room==='quarter');here();
   patrol('R',()=>P.x>=711);
-  waitGround();walk(720);choose('Below decks');walk(633);use('token');edge('R','brig');walk(578);use('cellKey');
-  walk(525);choose('Admiral’s cabin');walk(435);use('grog');
-  tick(15,'R');check(G.mode==='ending','recovered treasure did not show ending');tick(225);shot('ending');tick(480);
-  render();return {mode:G.mode,visited:[...visited],roomCount:Object.keys(ROOMS).length,coins:G.coins,total:TOTAL_COINS,lives:G.lives,shots};
+  waitGround();walk(720);choose('Below decks');walk(633);
+  statePair('purser-locker',[600,352,68,61],()=>use('token'));edge('R','brig');walk(578);
+  statePair('brig-cell',[640,165,125,233],()=>{
+    use('cellKey');check(G.mode==='cut','rescue scene did not open');
+    tick(108);shot('scene-rescue-escape');tick(55);shot('scene-rescue-ladder');
+    frame('','J');quiet();check(G.mode==='play','rescue could not be skipped');
+  });
+  walk(525);choose('Admiral’s cabin');walk(435);
+  statePair('admiral-cannon-and-chest',[434,351,153,63],()=>use('grog'));
+  tick(15,'R');check(G.mode==='ending','recovered treasure did not show ending');
+  tick(225);shot('scene-ending');tick(480);shot('scene-win');
+  return {mode:G.mode,visited:[...visited],roomCount:Object.keys(ROOMS).length,coins:G.coins,total:TOTAL_COINS,lives:G.lives,shots:Object.keys(shots),changes};
 }
