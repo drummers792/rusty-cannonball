@@ -37,6 +37,12 @@ document.querySelectorAll('[data-k]').forEach(b=>{
   const up=e=>{e.preventDefault();K[k]=false;b.classList.remove('on')};
   b.addEventListener('pointerdown',dn);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
 });
+// pinch/double-tap zoom is easy to trigger by accident on tablets and hard to undo in-game
+document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturechange',e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+let lastTap=0;
+document.addEventListener('touchend',e=>{const n=performance.now();if(n-lastTap<350)e.preventDefault();lastTap=n;},{passive:false});
 cv.addEventListener('pointerdown',e=>{
   const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*W/r.width,my=(e.clientY-r.top)*(H+HUD)/r.height;
   if(G.mode==='menu'){const i=menuHit(mx,my);if(i>=0){G.menu.sel=i;pressed.A=true;}else pressed.X=true;}
