@@ -114,7 +114,7 @@ const ROOMS={
  '2,0':{name:'The Palm Tops',bg:'sky',plats:[R(640,455,120,'frond'),R(500,385,100,'frond'),R(360,315,100,'frond'),R(220,245,100,'frond'),R(70,175,110,'frond')],
    coins:[[550,340],[410,270],[270,200],[125,130],[700,410]]},
  '1,1':{name:'Bilge Rat Jungle',bg:'jungle',plats:[R(0,420,800,'grass'),R(600,330,130,'rock')],coins:[[150,380],[480,330],[665,240],[760,380]],
-   rats:[{x:500,min:380,max:770,v:1.3}]},
+   rats:[{x:500,min:400,max:700,v:1.3}]},
  '1,0':{name:'The Old Fort',bg:'fort',plats:[R(0,380,800,'stone'),R(80,305,110,'stone')],coins:[[135,265],[420,330],[740,330]]},
  '0,1':{name:'Pitch-Black Cave',bg:'cave',dark:true,plats:[R(0,420,330,'rock'),R(430,420,370,'rock'),R(50,320,150,'rock')],
    hazards:[[330,440,100,40,'spikes']],coins:[[380,340],[250,380],[700,380],[120,280]]},
@@ -312,7 +312,7 @@ function die(){if(P.dead||P.inv>0||G.mode!=='play')return;P.dead=1;P.vx=0;P.vy=0
 function respawn(){
   G.lives--;P.dead=0;
   if(G.lives<=0){G.mode='over';return;}
-  const s=P.safe||{room:'2,1',x:400,y:420};G.room=s.room;P.x=s.x;P.y=s.y;P.vx=P.vy=0;P.ground=true;P.inv=120;
+  const s=P.safe||{room:'2,1',x:400,y:420};G.room=s.room;P.x=Math.max(60,Math.min(W-60,s.x));P.y=s.y;P.vx=P.vy=0;P.ground=true;P.inv=120;
   P.coyote=P.buffer=0;P.jumpKey=null;P.somer=P.flying=false;setAnim('idle');enterRoom();
 }
 const SAVEKEY='rusty-save-v1';
@@ -324,7 +324,7 @@ function loadSave(){
   try{const d=JSON.parse(localStorage.getItem(SAVEKEY));if(!d)return false;
   Object.assign(flags,d.flags);items.length=0;for(const it of d.items)items.push(it);
   G.inv=d.inv;G.coins=d.coins;G.taken=d.taken;G.lives=d.lives;G.visited=d.visited||{};
-  G.room=d.room;P.x=d.x;P.y=d.y;P.vx=P.vy=0;P.ground=true;P.safe={room:d.room,x:d.x,y:d.y};
+  G.room=d.room;P.x=Math.max(60,Math.min(W-60,d.x));P.y=d.y;P.vx=P.vy=0;P.ground=true;P.safe={room:d.room,x:P.x,y:d.y};
   if(flags.wick){NPCS['0,1']=[];wickC.x=P.x-40;wickC.y=P.y-60;}
   return true;}catch(e){return false;}
 }
@@ -777,7 +777,7 @@ function drawHUD(){
   if(IMG.rusty.complete)for(let i=0;i<G.lives;i++)cx.drawImage(IMG.rusty,0,0,CW,CH,200+i*24,H+46,26,25);
   cx.fillStyle='#f3e2b3';cx.font='12px monospace';cx.fillText('CARRYING',372,H+18);
   for(let i=0;i<3;i++){const x=370+i*80;cx.strokeStyle='#7a5a2a';cx.lineWidth=2;cx.strokeRect(x,H+24,70,48);if(G.inv[i])drawItem(G.inv[i],x+35,H+62);}
-  cx.fillStyle='#9a8660';cx.font='11px monospace';cx.fillText('Arrows move · Space jump',618,H+30);cx.fillText('E act/use · M map · N mute',618,H+48);
+  cx.fillStyle='#9a8660';cx.font='11px monospace';cx.fillText('Arrows move · Space jump',618,H+30);cx.fillText('E act/use · M map · N mute'+(window.MUTE?' [MUTED]':''),618,H+48);
 }
 function wrap(text,maxW){const words=text.split(' '),lines=[];let l='';for(const w of words){const t=l?l+' '+w:w;if(cx.measureText(t).width>maxW){lines.push(l);l=w;}else l=t;}if(l)lines.push(l);return lines;}
 const NAMES={rusty:'Rusty',bill:'Barnacle Bill',sal:'Sal',wick:'Wick',admiral:'Admiral Ironclad'};
@@ -904,6 +904,7 @@ function drawStory(ending){
 }
 function startPlay(){
   G.mode='play';
+  G.visited={};enterRoom();
   say('rusty',"First, find Bill. Then we get our crew back. Arrows walk, hold SPACE for a higher jump, and press E to talk, pick up or use items.");
 }
 function startCut(kind){G.mode='cut';G.cut={kind,t:0};}
@@ -986,7 +987,7 @@ function drawMap(){
   cx.fillStyle='#2a1c10';cx.fillRect(0,0,W,H+HUD);
   cx.fillStyle='#e8d8ae';cx.fillRect(30,26,740,420);
   cx.strokeStyle='#8a6a3a';cx.lineWidth=4;cx.strokeRect(30,26,740,420);
-  const gx=c=>52+c*29,gy=r=>52+r*56;
+  const gx=c=>46+c*30,gy=r=>50+r*54;
   cx.strokeStyle='#a8895a';cx.lineWidth=2;
   for(const [a,b] of MAPLINKS){
     if(!G.visited[a]||!G.visited[b])continue;
@@ -1001,13 +1002,13 @@ function drawMap(){
     cx.strokeStyle=cur?'#ffd84a':'#8a6a3a';cx.lineWidth=cur?3:1;cx.strokeRect(x,y,48,26);
     cx.fillStyle='#f6ead0';cx.font='8px monospace';
     const nm=ROOMS[k].name.replace(/^The /,'');
-    cx.fillText(nm.length>9?nm.slice(0,9):nm,x+24,y+16);
+    cx.fillText(nm.length>10?nm.slice(0,10):nm,x+24,y+16);
   }
   cx.textAlign='left';
   cx.fillStyle='#4a3517';cx.font='bold 13px Georgia';cx.fillText('CHART — rooms ye have visited',48,44);
   cx.font='12px Georgia';
   const obj="Objective: "+hint();
-  cx.fillText(obj.length>96?obj.slice(0,96)+'…':obj,48,428);
+  cx.fillText(obj.length>110?obj.slice(0,110)+'…':obj,44,428);
   cx.fillStyle='#7a5a2a';cx.font='11px monospace';cx.fillText('M / tap to close',640,44);
 }
 // ---------- main loop ----------
