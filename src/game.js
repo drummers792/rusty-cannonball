@@ -310,6 +310,7 @@ function loadSave(){
 }
 function enterRoom(){
   G.balls=[];G.ballT=60;
+  if(flags.wick){wickC.x=P.x-P.face*36;wickC.y=P.y-56;}
   G.visited[G.room]=1;saveGame();
   if(G.room==='6,1'&&!flags.metAdmiral){flags.metAdmiral=true;
     say('admiral',"So, the little cannonball comes calling! Welcome aboard, Rusty — your last voyage!");
