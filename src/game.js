@@ -27,7 +27,7 @@ talk:()=>snd(500,0.04,'square',null,0.04),fuse:()=>noise(0.4,0.08),ok:()=>{snd(5
 
 // ---------- input ----------
 const K={};let pressed={};
-const KEYMAP={ArrowLeft:'L',KeyA:'L',ArrowRight:'R',KeyD:'R',ArrowUp:'U',KeyW:'U',ArrowDown:'D',KeyS:'D',Space:'J',KeyE:'A',Enter:'A',Escape:'X',KeyM:'M'};
+const KEYMAP={ArrowLeft:'L',KeyA:'L',ArrowRight:'R',KeyD:'R',ArrowUp:'U',KeyW:'U',ArrowDown:'D',KeyS:'D',Space:'J',KeyE:'A',Enter:'A',Escape:'X',KeyM:'V',KeyN:'M',KeyC:'C',Tab:'V'};
 addEventListener('keydown',e=>{const k=KEYMAP[e.code];if(k){if(!K[k])pressed[k]=true;K[k]=true;e.preventDefault();}});
 addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k){K[k]=false;e.preventDefault();}});
 addEventListener('blur',()=>{for(const k in K)K[k]=false;pressed={};document.querySelectorAll('[data-k].on').forEach(b=>b.classList.remove('on'));});
@@ -40,6 +40,7 @@ document.querySelectorAll('[data-k]').forEach(b=>{
 cv.addEventListener('pointerdown',e=>{
   const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*W/r.width,my=(e.clientY-r.top)*(H+HUD)/r.height;
   if(G.mode==='menu'){const i=menuHit(mx,my);if(i>=0){G.menu.sel=i;pressed.A=true;}else pressed.X=true;}
+  else if(G.mode==='map')G.mode='play';
   else if(G.mode!=='play'||G.dialog.length)pressed.A=true;
 });
 
@@ -51,7 +52,14 @@ const ITEMS={
   springBucket:{name:'a tin pail'},water:{name:'a pail of springwater'},ember:{name:'a hot ember'},
   token:{name:'a brass signal token'},cellKey:{name:'the brig key'}
 };
+const ITEMW={plank:46,bucket:30,grog:30,key:26,rope:36,powder:32,crowbar:38,helmet:34,pearl:22,springBucket:28,water:28,ember:20,token:24,cellKey:26};
 function drawItem(id,x,y){
+  const sp=IMG['sp_'+id];
+  if(sp&&sp.width){
+    const w=ITEMW[id]||30,h=w*sp.height/sp.width;
+    cx.fillStyle='rgba(10,18,10,0.28)';cx.beginPath();cx.ellipse(x,y+2,w*0.42,3.5,0,0,7);cx.fill();
+    cx.drawImage(sp,x-w/2,y-h,w,h);return;
+  }
   cx.save();cx.translate(x,y);
   const st=(c)=>{cx.strokeStyle='#1a1008';cx.lineWidth=2;cx.fillStyle=c;};
   if(id==='plank'){st('#a8743c');cx.fillRect(-24,-10,48,10);cx.strokeRect(-24,-10,48,10);cx.fillStyle='#6b4520';cx.fillRect(-20,-6,6,2);cx.fillRect(8,-7,8,2);}
@@ -158,25 +166,35 @@ function ladderRect(key){
   if(key==='1,0')return {x:LADDER.x-LADDER.w/2,y:380,w:LADDER.w,h:110};
   return null;
 }
+// Data-driven puzzle rules: when {item used in room within x0..x1} then run effects.
+// Effects: set=flag, grant=item into inventory, say=[who,text] lines, cut=cutscene, sfx=ok, fn=special script.
 const USES=[
- {item:'plank',room:'3,1',x0:240,x1:345,fn:()=>{flags.bridge=true;say('rusty',"I wedge the plank across the gap. Sturdy enough for a cannonball... I hope.");}},
- {item:'bucket',room:'4,1',x0:430,x1:610,fn:()=>{G.inv.push('grog');flags.grogGiven=true;say('sal',"A bucket! Lovely. Hold it under me tap, dearie... There. Me strongest grog. Strong enough to drown a powder magazine, that is.");}},
- {item:'key',room:'1,1',x0:0,x1:110,fn:()=>{flags.gate=true;SFX.ok();say('rusty',"The key grinds round and the old cave gate creaks open.");}},
- {item:'rope',room:'1,1',x0:240,x1:360,fn:()=>{flags.ladder=true;say('rusty',"I lob the rope over the big branch and knot it into a ladder. Up I go!");}},
- {item:'powder',room:'1,0',x0:470,x1:720,fn:()=>{flags.loaded=true;say('rusty',"I tip the gunpowder down the barrel. This old cannon is loaded... and it's still missing a cannonball. Hmm.");}},
+ {item:'plank',room:'3,1',x0:240,x1:345,set:'bridge',say:[['rusty',"I wedge the plank across the gap. Sturdy enough for a cannonball... I hope."]]},
+ {item:'bucket',room:'4,1',x0:430,x1:610,set:'grogGiven',grant:'grog',say:[['sal',"A bucket! Lovely. Hold it under me tap, dearie... There. Me strongest grog. Strong enough to drown a powder magazine, that is."]]},
+ {item:'key',room:'1,1',x0:0,x1:110,set:'gate',sfx:1,say:[['rusty',"The key grinds round and the old cave gate creaks open."]]},
+ {item:'rope',room:'1,1',x0:240,x1:360,set:'ladder',say:[['rusty',"I lob the rope over the big branch and knot it into a ladder. Up I go!"]]},
+ {item:'powder',room:'1,0',x0:470,x1:720,set:'loaded',say:[['rusty',"I tip the gunpowder down the barrel. This old cannon is loaded... and it's still missing a cannonball. Hmm."]]},
  {item:'grog',room:'6,1',x0:420,x1:660,fn:defuse},
- {item:'crowbar',room:'wreck',x0:675,x1:800,fn:()=>{flags.hatch=true;say('rusty',"The hatch is loose! The old salvage hold lies beyond.");}},
- {item:'helmet',room:'salvage',x0:640,x1:760,fn:()=>{flags.air=true;say('rusty',"Helmet sealed. Now I can breathe in the drowned gallery.");}},
- {item:'pearl',room:'4,1',x0:430,x1:610,fn:()=>{flags.trade=true;G.inv.push('springBucket');say('sal',"A moon pearl! I'll trade ye this tin pail. Fill it at the spring on Gullwatch Path. Seawater won't set the island slag like springwater does.");}},
- {item:'springBucket',room:'cliff',x0:115,x1:220,fn:()=>{G.inv.push('water');say('rusty',"Cold as the deep! That ought to put the slag out.");}},
- {item:'water',room:'slag',x0:535,x1:640,fn:()=>{flags.cooled=true;say('rusty',"HSSS! The slag's set into solid rock. I can cross to Cinder Crown.");}},
- {item:'ember',room:'lamp',x0:520,x1:650,fn:()=>{flags.beacon=true;G.inv.push('token');startCut('beacon');}},
- {item:'token',room:'stores',x0:575,x1:690,fn:()=>{flags.locker=true;G.inv.push('cellKey');say('rusty',"The stamp fits. Here's the key to the brig!");}},
- {item:'cellKey',room:'brig',x0:530,x1:610,fn:()=>{flags.crew=true;startCut('rescue');}}
+ {item:'crowbar',room:'wreck',x0:675,x1:800,set:'hatch',say:[['rusty',"The hatch is loose! The old salvage hold lies beyond."]]},
+ {item:'helmet',room:'salvage',x0:640,x1:760,set:'air',say:[['rusty',"Helmet sealed. Now I can breathe in the drowned gallery."]]},
+ {item:'pearl',room:'4,1',x0:430,x1:610,set:'trade',grant:'springBucket',say:[['sal',"A moon pearl! I'll trade ye this tin pail. Fill it at the spring on Gullwatch Path. Seawater won't set the island slag like springwater does."]]},
+ {item:'springBucket',room:'cliff',x0:115,x1:220,grant:'water',say:[['rusty',"Cold as the deep! That ought to put the slag out."]]},
+ {item:'water',room:'slag',x0:535,x1:640,set:'cooled',say:[['rusty',"HSSS! The slag's set into solid rock. I can cross to Cinder Crown."]]},
+ {item:'ember',room:'lamp',x0:520,x1:650,set:'beacon',grant:'token',cut:'beacon'},
+ {item:'token',room:'stores',x0:575,x1:690,set:'locker',grant:'cellKey',say:[['rusty',"The stamp fits. Here's the key to the brig!"]]},
+ {item:'cellKey',room:'brig',x0:530,x1:610,set:'crew',cut:'rescue'}
 ];
+function runRule(u){
+  if(u.set)flags[u.set]=true;
+  if(u.grant)G.inv.push(u.grant);
+  if(u.sfx)SFX.ok();
+  for(const line of u.say||[])say(line[0],line[1]);
+  if(u.cut)startCut(u.cut);
+  if(u.fn)u.fn();
+}
 
 // ---------- state ----------
-const G={mode:'title',room:'2,1',coins:0,taken:{},lives:5,inv:[],t:0,dialog:[],menu:null,shake:0,cut:null,parts:[],balls:[],ballT:0};
+const G={mode:'title',room:'2,1',coins:0,taken:{},lives:5,inv:[],t:0,dialog:[],menu:null,shake:0,cut:null,parts:[],balls:[],ballT:0,visited:{},hasSave:false};
 const P={x:400,y:420,vx:0,vy:0,ground:true,face:1,climb:false,anim:'idle',fr:0,ft:0,dead:0,inv:0,act:0,actCb:null,safe:null,flying:false,coyote:0,buffer:0,jumpKey:null};
 const wickC={x:0,y:0};
 function rooms(){return ROOMS[G.room];}
@@ -262,7 +280,7 @@ function openMenu(){
 function useItem(id){
   const u=USES.find(u=>u.item===id&&u.room===G.room&&P.x>=u.x0&&P.x<=u.x1);
   G.inv.splice(G.inv.indexOf(id),1);
-  if(u){if(id!=='bucket')SFX.ok();u.fn();}
+  if(u){if(id!=='bucket')SFX.ok();runRule(u);}
   else{items.push({id,room:G.room,x:P.x,y:P.y});SFX.drop();}
 }
 function menuBox(){const n=G.menu.opts.length;const h=50+n*30;return {x:180,y:(H-h)/2,w:440,h};}
@@ -277,8 +295,22 @@ function respawn(){
   const s=P.safe||{room:'2,1',x:400,y:420};G.room=s.room;P.x=s.x;P.y=s.y;P.vx=P.vy=0;P.ground=true;P.inv=120;
   P.coyote=P.buffer=0;P.jumpKey=null;P.somer=P.flying=false;setAnim('idle');enterRoom();
 }
+const SAVEKEY='rusty-save-v1';
+function saveGame(){
+  if(G.mode==='title'||G.mode==='intro')return;
+  try{localStorage.setItem(SAVEKEY,JSON.stringify({flags,items,inv:G.inv,coins:G.coins,taken:G.taken,lives:G.lives,room:G.room,x:P.x,y:P.y,visited:G.visited,npcs:Object.fromEntries(Object.entries(NPCS).map(([k,v])=>[k,v.filter(n=>!n.crew||!flags.crew).length])),wick:flags.wick}));G.hasSave=true;}catch(e){}
+}
+function loadSave(){
+  try{const d=JSON.parse(localStorage.getItem(SAVEKEY));if(!d)return false;
+  Object.assign(flags,d.flags);items.length=0;for(const it of d.items)items.push(it);
+  G.inv=d.inv;G.coins=d.coins;G.taken=d.taken;G.lives=d.lives;G.visited=d.visited||{};
+  G.room=d.room;P.x=d.x;P.y=d.y;P.vx=P.vy=0;P.ground=true;P.safe={room:d.room,x:d.x,y:d.y};
+  if(flags.wick){NPCS['0,1']=[];wickC.x=P.x-40;wickC.y=P.y-60;}
+  return true;}catch(e){return false;}
+}
 function enterRoom(){
   G.balls=[];G.ballT=60;
+  G.visited[G.room]=1;saveGame();
   if(G.room==='6,1'&&!flags.metAdmiral){flags.metAdmiral=true;
     say('admiral',"So, the little cannonball comes calling! Welcome aboard, Rusty — your last voyage!");
     say('admiral',"My powder magazine is bursting. Dodge THIS!");}
@@ -461,10 +493,17 @@ function drawPlats(){
     cx.fillStyle='#463227';
     for(let x=24;x<W;x+=66)if(x<340||x>540)cx.fillRect(x,400,12,80);
   }
+  const PLATSP={sand:'sp_sand',grass:'sp_grass',rock:'sp_rock',stone:'sp_stone',frond:'sp_frond',deck:'sp_deck',wood:'sp_wood',shelf:'sp_shelf',plank:'sp_wood'};
   for(const p of roomPlats(G.room)){
-    if(painted&&p.y>=380&&p.t!=='plank'&&!(G.room==='slag'&&p.x===258)&&rooms().bg!=='sky'&&rooms().bg!=='pier'){
-      cx.fillStyle='rgba(22,19,19,0.42)';cx.fillRect(p.x,p.y+2,p.w,6);
-      cx.fillStyle='rgba(238,219,171,0.48)';cx.fillRect(p.x,p.y,p.w,2);continue;
+    if(PLATSP[p.t]&&IMG[PLATSP[p.t]]&&IMG[PLATSP[p.t]].width&&!(G.room==='slag'&&p.x===258)){
+      const sp=IMG[PLATSP[p.t]];
+      const floorish=p.y>=395&&p.w>=700;
+      const sc=p.w+10;
+      const dh=floorish?H-p.y+8:Math.min(sc*sp.height/sp.width,34);
+      const srch=Math.min(sp.height,sp.width*dh/sc);
+      if(!floorish){cx.fillStyle='rgba(10,16,10,0.22)';cx.beginPath();cx.ellipse(p.x+p.w/2,p.y+dh-3,p.w/2,4,0,0,7);cx.fill();}
+      cx.drawImage(sp,0,0,sp.width,srch,p.x-5,p.y-5,sc,dh);
+      continue;
     }
     const t=p.t,h=t==='sand'||t==='grass'||t==='rock'&&p.y>=400||t==='deck'||t==='stone'&&p.w>=800?H-p.y:t==='frond'?10:14;
     if(t==='sand'){cx.fillStyle='#e8cf8f';cx.fillRect(p.x,p.y,p.w,h);cx.fillStyle='#d4b670';for(let x=p.x;x<p.x+p.w;x+=23)cx.fillRect(x,p.y+10+(x%3)*8,6,3);}
@@ -686,7 +725,8 @@ function drawWorld(){
   if(playing){
     for(const it of items)if(it.room===G.room)drawItem(it.id,it.x,it.y);
     (rooms().coins||[]).forEach((c,i)=>{if(G.taken[G.room+':'+i])return;const s=Math.abs(Math.cos(t*0.06+i));
-      cx.fillStyle='#b8860b';cx.beginPath();cx.ellipse(c[0],c[1],9*s+1,9,0,0,7);cx.fill();cx.fillStyle='#ffd84a';cx.beginPath();cx.ellipse(c[0],c[1],7*s+0.5,7,0,0,7);cx.fill();});
+      if(IMG.sp_coin&&IMG.sp_coin.width){const cw=Math.max(3,19*s),ch=19;cx.drawImage(IMG.sp_coin,c[0]-cw/2,c[1]-ch/2,cw,ch);}
+      else{cx.fillStyle='#b8860b';cx.beginPath();cx.ellipse(c[0],c[1],9*s+1,9,0,0,7);cx.fill();cx.fillStyle='#ffd84a';cx.beginPath();cx.ellipse(c[0],c[1],7*s+0.5,7,0,0,7);cx.fill();}});
   }
   for(const n of roomNPCs()){
     if(n.id==='admiral'&&flags.defused){cx.save();cx.translate(n.x,n.y);cx.rotate(0.25);cx.globalAlpha=0.85;drawImgFeet(IMG.admiral,0,0,false);cx.restore();
@@ -696,11 +736,12 @@ function drawWorld(){
     if(n.id==='wick'&&!flags.wick){cx.fillStyle='rgba(0,0,0,0.45)';cx.fillRect(n.x-15,n.y-40,30,24);}
     if(Math.abs(P.x-n.x)<90&&Math.abs(P.y-n.y)<50&&G.mode==='play'){cx.fillStyle='#fff';cx.font='bold 11px monospace';cx.textAlign='center';cx.fillText('[E]',n.x,n.y-IMG[n.id].height-6);cx.textAlign='left';}
   }
-  for(const rat of rooms().rats||[])drawImgFeet(IMG.rat,rat.x,420+Math.abs(Math.sin(t*0.2))*-2,rat.v>0);
+  for(const rat of rooms().rats||[]){cx.fillStyle='rgba(8,14,8,0.25)';cx.beginPath();cx.ellipse(rat.x,423,14,4,0,0,7);cx.fill();}for(const rat of rooms().rats||[])drawImgFeet(IMG.rat,rat.x,420+Math.abs(Math.sin(t*0.2))*-2,rat.v>0);
   for(const b of G.balls){cx.fillStyle='#222';cx.beginPath();cx.arc(b.x,b.y,10,0,7);cx.fill();cx.fillStyle='#666';cx.beginPath();cx.arc(b.x-3,b.y-3,3,0,7);cx.fill();}
   if(playing){
     if(P.dead){const f=P.dead<20?1:P.dead<55?2:P.dead<90?3:4;drawRusty(P.x,P.y,'act',f,P.face<0);}
     else if(!(P.inv>0&&Math.floor(P.inv/5)%2)){
+      if(P.ground){cx.fillStyle='rgba(8,14,8,0.30)';cx.beginPath();cx.ellipse(P.x,P.y+3,17,4.5,0,0,7);cx.fill();}
       const rot=P.flying?G.t*0.3:0;drawRusty(P.x,P.y,P.anim,P.fr,P.face<0,rot,rooms().bg==='grotto');}
   }
   if(flags.wick&&G.mode!=='title'){wickC.x+=(P.x-P.face*40-wickC.x)*0.06;wickC.y+=(P.y-50+Math.sin(t*0.07)*6-wickC.y)*0.06;drawImgFeet(IMG.wick,wickC.x,wickC.y+26,P.face<0);}
@@ -716,7 +757,7 @@ function drawHUD(){
   if(IMG.rusty.complete)for(let i=0;i<G.lives;i++)cx.drawImage(IMG.rusty,0,0,CW,CH,200+i*24,H+46,26,25);
   cx.fillStyle='#f3e2b3';cx.font='12px monospace';cx.fillText('CARRYING',372,H+18);
   for(let i=0;i<3;i++){const x=370+i*80;cx.strokeStyle='#7a5a2a';cx.lineWidth=2;cx.strokeRect(x,H+24,70,48);if(G.inv[i])drawItem(G.inv[i],x+35,H+62);}
-  cx.fillStyle='#9a8660';cx.font='11px monospace';cx.fillText('Arrows move · Space jump',618,H+30);cx.fillText('E act / use · M mute',618,H+48);
+  cx.fillStyle='#9a8660';cx.font='11px monospace';cx.fillText('Arrows move · Space jump',618,H+30);cx.fillText('E act/use · M map · N mute',618,H+48);
 }
 function wrap(text,maxW){const words=text.split(' '),lines=[];let l='';for(const w of words){const t=l?l+' '+w:w;if(cx.measureText(t).width>maxW){lines.push(l);l=w;}else l=t;}if(l)lines.push(l);return lines;}
 const NAMES={rusty:'Rusty',bill:'Barnacle Bill',sal:'Sal',wick:'Wick',admiral:'Admiral Ironclad'};
@@ -745,7 +786,9 @@ function drawTitle(){
   const cast=['bill','sal','wick','admiral','rat'];let x=170;
   drawRusty(110,400,'idle',Math.floor(G.t/14)%4,false);
   for(const c of cast){drawImgFeet(IMG[c],x+30,400,false);x+=120;}
-  if(Math.floor(G.t/30)%2)center('Press SPACE or tap to set sail',460,22,'#fff');
+  if(G.hasSave||localStorage.getItem(SAVEKEY)){
+    if(Math.floor(G.t/30)%2)center('Press SPACE for a new voyage · C to continue your saved one',460,20,'#fff');
+  }else if(Math.floor(G.t/30)%2)center('Press SPACE or tap to set sail',460,22,'#fff');
   center('A Dizzy-inspired adventure · find the treasure · collect the doubloons',520,14,'#e8d8b0','monospace');
 }
 function drawEnd(win){
@@ -915,15 +958,51 @@ function updateCut(skip){
   if(kind==='rescue'&&t===23){snd(155,0.28,'triangle',72);SFX.ok();}
 }
 
+
+// ---------- map ----------
+const MAPPOS={'crater':[2,0],'slag':[2,2],'0,1':[4,2],'1,0':[6,0],'1,1':[6,2],'2,0':[8,0],'2,1':[8,2],'3,1':[10,2],'4,1':[12,2],'cliff':[14,2],'point':[16,2],'keeper':[16,0],'lamp':[18,0],'wreck':[15,4],'salvage':[17,4],'tide':[19,4],'pearl':[21,4],'5,1':[15,6],'quarter':[17,6],'stores':[19,6],'brig':[21,6],'6,1':[23,6]};
+const MAPLINKS=[['crater','slag'],['slag','0,1'],['0,1','1,1'],['1,0','1,1'],['1,1','2,1'],['2,0','2,1'],['2,1','3,1'],['3,1','4,1'],['4,1','cliff'],['cliff','point'],['point','keeper'],['keeper','lamp'],['point','wreck'],['wreck','salvage'],['salvage','tide'],['tide','pearl'],['5,1','quarter'],['quarter','stores'],['stores','brig'],['brig','6,1']];
+function drawMap(){
+  cx.fillStyle='#2a1c10';cx.fillRect(0,0,W,H+HUD);
+  cx.fillStyle='#e8d8ae';cx.fillRect(30,26,740,420);
+  cx.strokeStyle='#8a6a3a';cx.lineWidth=4;cx.strokeRect(30,26,740,420);
+  const gx=c=>52+c*29,gy=r=>52+r*56;
+  cx.strokeStyle='#a8895a';cx.lineWidth=2;
+  for(const [a,b] of MAPLINKS){
+    if(!G.visited[a]||!G.visited[b])continue;
+    const pa=MAPPOS[a],pb=MAPPOS[b];
+    cx.beginPath();cx.moveTo(gx(pa[0])+24,gy(pa[1])+13);cx.lineTo(gx(pb[0])+24,gy(pb[1])+13);cx.stroke();
+  }
+  cx.textAlign='center';
+  for(const k in MAPPOS){
+    if(!G.visited[k])continue;
+    const p=MAPPOS[k],x=gx(p[0]),y=gy(p[1]),cur=k===G.room;
+    cx.fillStyle=cur?'#c0392b':'#5a4020';cx.fillRect(x,y,48,26);
+    cx.strokeStyle=cur?'#ffd84a':'#8a6a3a';cx.lineWidth=cur?3:1;cx.strokeRect(x,y,48,26);
+    cx.fillStyle='#f6ead0';cx.font='8px monospace';
+    const nm=ROOMS[k].name.replace(/^The /,'');
+    cx.fillText(nm.length>9?nm.slice(0,9):nm,x+24,y+16);
+  }
+  cx.textAlign='left';
+  cx.fillStyle='#4a3517';cx.font='bold 13px Georgia';cx.fillText('CHART — rooms ye have visited',48,44);
+  cx.font='12px Georgia';
+  const obj="Objective: "+hint();
+  cx.fillText(obj.length>96?obj.slice(0,96)+'…':obj,48,428);
+  cx.fillStyle='#7a5a2a';cx.font='11px monospace';cx.fillText('M / tap to close',640,44);
+}
 // ---------- main loop ----------
 function reset(){location.reload();}
 function step(){
   G.t++;
   if(G.shake>0)G.shake--;
   if(pressed.M){window.MUTE=!window.MUTE;}
+  if(pressed.V&&(G.mode==='play'||G.mode==='map')){G.mode=G.mode==='map'?'play':'map';SFX.talk();}
   if(G.dialog.length&&G.mode!=='title'){
     if(pressed.A||pressed.J||pressed.X){G.dialog.shift();SFX.talk();}
-  }else if(G.mode==='title'){if(pressed.A||pressed.J){G.mode='intro';G.scene=0;SFX.ok();}}
+  }else if(G.mode==='title'){
+    if(pressed.C&&localStorage.getItem(SAVEKEY)){if(loadSave()){G.mode='play';SFX.ok();enterRoom();}}
+    else if(pressed.A||pressed.J){G.mode='intro';G.scene=0;SFX.ok();}
+  }
   else if(G.mode==='intro'||G.mode==='ending'){
     const ending=G.mode==='ending',duration=ending?ENDING_TICKS:SCENE_TICKS*INTRO.length;
     if(++G.scene>=duration||pressed.A||pressed.J||pressed.X){if(ending)G.mode='win';else startPlay();}
@@ -936,7 +1015,7 @@ function step(){
   }else if(G.mode==='play'){
     if(pressed.A&&!P.dead&&!P.act)openMenu();
     else{updatePlayer();animStep();updateEnemies();}
-  }else if(G.mode==='cut')updateCut(pressed.A||pressed.J||pressed.X);
+  }else if(G.mode==='map'){}else if(G.mode==='cut')updateCut(pressed.A||pressed.J||pressed.X);
   else if(G.mode==='win'||G.mode==='over'){if((pressed.A||pressed.J)&&G.t>30)reset();}
   pressed={};
 }
@@ -948,6 +1027,7 @@ function render(){
   else if(G.mode==='intro'||G.mode==='ending')drawStory(G.mode==='ending');
   else if(G.mode==='cut')drawCut();
   else if(G.mode==='win'||G.mode==='over')drawEnd(G.mode==='win');
+  else if(G.mode==='map'){drawWorld();drawMap();}
   else{drawWorld();drawHUD();if(G.mode==='menu')drawMenu();}
   if(G.dialog.length&&G.mode!=='title')drawDialog();
   cx.restore();
