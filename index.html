@@ -788,8 +788,12 @@ function drawFixtures(){
   }
   if(key==='tdock'){
     cx.strokeStyle='#3a2a18';cx.lineWidth=5;cx.beginPath();cx.moveTo(420,60);cx.lineTo(420,flags.crane?250:140);cx.stroke();
-    cx.fillStyle='#7a5a34';const cy=flags.crane?250:140;cx.fillRect(396,cy,48,42);
+    const cy=flags.crane?250:140;
+    cx.fillStyle='#7a5a34';cx.fillRect(396,cy,48,42);
+    cx.fillStyle='#8a6a42';for(let i=0;i<4;i++)cx.fillRect(398,cy+3+i*10,44,4);
     cx.strokeStyle='#4a3018';cx.lineWidth=2;cx.strokeRect(396,cy,48,42);
+    cx.beginPath();cx.moveTo(396,cy);cx.lineTo(444,cy+42);cx.moveTo(444,cy);cx.lineTo(396,cy+42);cx.stroke();
+    cx.fillStyle='rgba(0,0,0,0.25)';cx.fillRect(396,cy+32,48,10);
     sign(flags.crane?'CRATE LOWERED':'CRANE — NO LEVER',420,120);
   }
   if(key==='tchapel'){
