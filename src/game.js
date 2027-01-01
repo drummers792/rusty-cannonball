@@ -56,11 +56,15 @@ const ITEMS={
   key:{name:'a rusty key'},rope:{name:'a coil of rope'},powder:{name:'a keg of gunpowder'},
   crowbar:{name:'a salvage crowbar'},helmet:{name:'a diving helmet'},pearl:{name:'a moon pearl'},
   springBucket:{name:'a tin pail'},water:{name:'a pail of springwater'},ember:{name:'a hot ember'},
-  token:{name:'a brass signal token'},cellKey:{name:'the brig key'}
+  token:{name:'a brass signal token'},cellKey:{name:'the brig key'},
+  fish:{name:'a shiny fish'},purse:{name:'a coin purse'},crackers:{name:'a twist of crackers'},
+  spectacles:{name:'the Mayor’s spectacles'},lever:{name:'a crane lever'},waxmould:{name:'a wax key mould'},
+  chapelKey:{name:'a little bronze key'},bellrope:{name:'a bell rope'}
 };
-const ITEMW={plank:46,bucket:30,grog:30,key:26,rope:36,powder:32,crowbar:38,helmet:34,pearl:22,springBucket:28,water:28,ember:20,token:24,cellKey:26};
+const ITEMW={plank:46,bucket:30,grog:30,key:26,rope:36,powder:32,crowbar:38,helmet:34,pearl:22,springBucket:28,water:28,ember:20,token:24,cellKey:26,fish:36,purse:26,crackers:26,spectacles:26,lever:32,waxmould:30,chapelKey:22,bellrope:34};
+const ITEMSPMAP={bellrope:'rope'};
 function drawItem(id,x,y){
-  const sp=IMG['sp_'+id];
+  const sp=IMG['sp_'+(ITEMSPMAP[id]||id)];
   if(sp&&sp.width){
     const w=ITEMW[id]||30,h=w*sp.height/sp.width;
     cx.fillStyle='rgba(10,18,10,0.28)';cx.beginPath();cx.ellipse(x,y+2,w*0.42,3.5,0,0,7);cx.fill();
@@ -91,7 +95,8 @@ function drawItem(id,x,y){
 
 // ---------- world ----------
 const flags={bridge:false,gate:false,ladder:false,wick:false,loaded:false,defused:false,grogGiven:false,metAdmiral:false,metBill:false,
-  hatch:false,air:false,trade:false,cooled:false,beacon:false,sailed:false,locker:false,crew:false};
+  hatch:false,air:false,trade:false,cooled:false,beacon:false,sailed:false,locker:false,crew:false,
+  catGone:false,pollyFed:false,chapelOpen:false,bell:false,specs:false,cell2:false,crane:false};
 const R=(x,y,w,t)=>({x,y,w,t});
 const floor=t=>R(0,420,W,t);
 const ROOMS={
@@ -123,10 +128,26 @@ const ROOMS={
  crater:{name:'Cinder Crown',bg:'volcano',plats:[floor('rock'),R(245,350,140,'rock'),R(445,280,145,'rock')],coins:[[155,375],[310,306],[515,237]]},
  quarter:{name:'The Quarterdeck',bg:'deck',plats:[floor('deck'),R(230,345,150,'wood'),R(480,300,125,'wood')],coins:[[320,306],[548,256],[685,375]],rats:[{x:460,min:350,max:755,v:1.4}]},
  stores:{name:"The Purser’s Hold",bg:'hold',plats:[floor('deck'),R(170,345,145,'shelf')],coins:[[225,305],[370,375]]},
- brig:{name:'The Lower Brig',bg:'hold',plats:[floor('deck'),R(175,350,135,'shelf')],coins:[[240,302],[570,375],[700,375]]}
+ brig:{name:'The Lower Brig',bg:'hold',plats:[floor('deck'),R(175,350,135,'shelf')],coins:[[240,302],[570,375],[700,375]]},
+ // ---- Stage B: Gullwatch Town + beach extension ----
+ dockside:{name:'Gullwatch Dockside',bg:'dock',plats:[floor('deck'),R(340,330,110,'wood'),R(600,270,120,'wood')],coins:[[395,290],[655,230],[80,375],[730,375]]},
+ roofs:{name:'Dockside Roofs',bg:'dock',plats:[floor('deck'),R(80,300,130,'wood'),R(300,230,130,'wood'),R(520,300,130,'wood')],coins:[[140,260],[360,190],[580,260],[700,375],[60,375]]},
+ tsquare:{name:'Gullwatch Square',bg:'market',plats:[floor('stone'),R(250,340,120,'stone'),R(560,340,120,'stone')],coins:[[305,300],[615,300],[90,375],[710,375]]},
+ tmarket:{name:'Market Row',bg:'market',plats:[floor('stone'),R(120,335,130,'shelf'),R(480,335,130,'shelf')],coins:[[180,295],[545,295],[700,375]]},
+ tdock:{name:'The Old Dock',bg:'dock',plats:[floor('deck'),R(500,335,110,'wood')],coins:[[80,375],[550,295],[700,230],[350,375]]},
+ tchapel:{name:'Gullwatch Chapel',bg:'chapel',plats:[floor('stone'),R(600,330,110,'stone')],coins:[[150,375],[655,290],[400,375]]},
+ tjail:{name:'The Lockup',bg:'jail',plats:[floor('stone'),R(90,340,120,'stone')],coins:[[145,300],[700,375],[560,375]]},
+ twall:{name:'The Town Wall',bg:'fort',plats:[floor('stone'),R(200,320,120,'stone')],coins:[[255,280],[90,375],[700,375]]},
+ lookout:{name:'The Lookout',bg:'cliff',plats:[floor('grass'),R(300,330,140,'rock')],coins:[[365,290],[90,375],[700,375],[500,375]]},
+ cove:{name:"Smuggler's Cove",bg:'beach',plats:[floor('sand'),R(250,340,110,'sand'),R(520,300,110,'sand')],coins:[[300,300],[570,260],[90,375],[700,375]]},
+ dunes:{name:'The Dunes',bg:'beach',plats:[floor('sand'),R(350,335,120,'sand')],coins:[[405,295],[90,375],[700,375]]},
+ shallows:{name:'The Shallows',bg:'beach',plats:[floor('sand'),R(200,345,110,'sand'),R(500,345,110,'sand')],coins:[[250,305],[550,305],[400,375]]},
+ rockpool:{name:'The Rock Pools',bg:'grotto',plats:[floor('rock'),R(280,340,120,'rock')],coins:[[335,300],[90,375],[700,375]]},
+ tcellar:{name:"Sal's Cellar",bg:'hold',plats:[floor('deck'),R(300,340,130,'shelf')],coins:[[360,300],[90,375],[700,375]]}
 };
 const LINKS=[
- ['slag','0,1'],['crater','slag'],['0,1','1,1',()=>flags.gate],['1,1','2,1'],['2,1','3,1'],['3,1','4,1'],
+ ['slag','0,1'],['crater','slag'],['0,1','1,1',()=>flags.gate],['1,1','2,1'],['2,1','3,1'],
+ ['3,1','dockside'],['dockside','tsquare'],['tsquare','tmarket'],['tmarket','4,1'],['cove','dunes'],['dunes','shallows'],
  ['4,1','cliff'],['cliff','point'],['point','keeper'],['keeper','lamp'],['wreck','salvage',()=>flags.hatch],
  ['tide','pearl'],['5,1','quarter'],['stores','brig']
 ];
@@ -135,32 +156,50 @@ const DOORS=[
  ['salvage',700,'tide',100,'Dive passage',()=>flags.air,'I need a diving helmet before I go under.'],
  ['quarter',720,'stores',525,'Below decks'],
  ['brig',525,'6,1',100,"Admiral’s cabin",()=>flags.crew,"I won't leave the crew in irons."],
- ['5,1',65,'1,0',440,"Bill’s skiff",()=>flags.sailed,"Bill hasn't brought the skiff in yet."]
+ ['5,1',65,'1,0',440,"Bill’s skiff",()=>flags.sailed,"Bill hasn't brought the skiff in yet."],
+ ['dockside',390,'roofs',390,'Catnip ladder',()=>flags.catGone,"That fat cat is sat right on the ladder. It's not moving for less than a fish."],
+ ['tsquare',400,'tchapel',120,'Chapel door',()=>flags.chapelOpen,'The chapel door is locked. A little bronze key would fit.'],
+ ['tsquare',620,'tjail',120,'The lockup'],
+ ['tmarket',620,'tdock',150,'Down to the old dock'],
+ ['dockside',90,'twall',90,'Town wall'],
+ ['twall',700,'lookout',80,'Wall walk',()=>flags.bell,'The curfew guard blocks the wall walk. Something about a bell.'],
+ ['lookout',700,'cliff',80,'Cliff path'],
+ ['2,1',120,'cove',650,'Cove path'],
+ ['cove',200,'rockpool',620,'Down to the rock pools'],
+ ['4,1',80,'tcellar',400,'Cellar hatch']
 ];
 const TOTAL_COINS=Object.values(ROOMS).reduce((a,r)=>a+(r.coins||[]).length,0);
 let items=[{id:'plank',room:'2,1',x:130,y:420},{id:'key',room:'2,0',x:125,y:175},{id:'rope',room:'1,1',x:690,y:330},
  {id:'bucket',room:'3,1',x:720,y:400},{id:'powder',room:'0,1',x:110,y:320},
  {id:'crowbar',room:'point',x:160,y:420},{id:'helmet',room:'salvage',x:490,y:275},
- {id:'pearl',room:'pearl',x:655,y:420},{id:'ember',room:'crater',x:515,y:280}];
+ {id:'pearl',room:'pearl',x:655,y:420},{id:'ember',room:'crater',x:515,y:280},
+ {id:'fish',room:'rockpool',x:340,y:420},{id:'purse',room:'shallows',x:250,y:420},{id:'spectacles',room:'cove',x:560,y:420},
+ {id:'lever',room:'dunes',x:400,y:420},{id:'waxmould',room:'tcellar',x:500,y:420},{id:'bellrope',room:'tchapel',x:620,y:330}];
 const NPCS={
  '2,1':[{id:'bill',name:'Barnacle Bill',x:260,y:420}],
  '4,1':[{id:'sal',name:'Sal',x:520,y:420}],
  '0,1':[{id:'wick',name:'Wick',x:640,y:420}],
  keeper:[{id:'bill',name:'Barnacle Bill',x:550,y:420}],
  brig:[{id:'bill',name:'the crew',x:665,y:420,crew:true},{id:'sal',name:'the crew',x:735,y:420,crew:true}],
- '6,1':[{id:'admiral',name:'Admiral Ironclad',x:690,y:420}]
+ '6,1':[{id:'admiral',name:'Admiral Ironclad',x:690,y:420}],
+ dockside:[{id:'granny',name:'Granny Gull',x:170,y:420},{id:'cat',name:'the dock cat',x:390,y:420,hide:'catGone'}],
+ tsquare:[{id:'mayor',name:'Mayor Pumice',x:200,y:420},{id:'polly',name:'Polly the parrot',x:500,y:420}],
+ tmarket:[{id:'cobbler',name:'Cobbler Crabbe',x:400,y:420}],
+ twall:[{id:'guard',name:'Guard Snoozle',x:640,y:420}]
 };
 const LADDER={x:300,w:34};
 function roomWalls(key){
   const w=[];if(key==='1,1'&&!flags.gate)w.push([0,0,26,420]);
   if(key==='6,1'&&!flags.defused)w.push([640,0,160,420]);
   if(key==='brig'&&!flags.crew)w.push([620,0,20,420]);
+  if(key==='tjail'&&!flags.cell2)w.push([640,0,20,420]);
   return w;
 }
 function roomPlats(key){
   const r=ROOMS[key],p=r.plats.slice();
   if(key==='3,1'&&flags.bridge)p.push(R(330,400,220,'plank'));
   if(key==='slag'&&flags.cooled)p.push(R(258,420,284,'rock'));
+  if(key==='tdock'&&flags.crane)p.push(R(620,270,140,'wood'));
   return p;
 }
 function roomHazards(key){
@@ -188,7 +227,16 @@ const USES=[
  {item:'water',room:'slag',x0:535,x1:640,set:'cooled',say:[['rusty',"HSSS! The slag's set into solid rock. I can cross to Cinder Crown."]]},
  {item:'ember',room:'lamp',x0:520,x1:650,set:'beacon',grant:'token',cut:'beacon'},
  {item:'token',room:'stores',x0:575,x1:690,set:'locker',grant:'cellKey',say:[['rusty',"The stamp fits. Here's the key to the brig!"]]},
- {item:'cellKey',room:'brig',x0:530,x1:610,set:'crew',cut:'rescue'}
+ {item:'cellKey',room:'brig',x0:530,x1:610,set:'crew',cut:'rescue'},
+ // ---- Stage B: Gullwatch + beach chain ----
+ {item:'fish',room:'dockside',x0:320,x1:460,set:'catGone',say:[['rusty',"Here kitty kitty... yes, that's a prime fish. Off ye go now!"],['granny',"Fed, is he? About time. Up the ladder with ye — mind the roof tiles!"]]},
+ {item:'purse',room:'tmarket',x0:300,x1:520,grant:'crackers',say:[['cobbler',"Coin is coin, friend! One twist of Polly-crackers, fresh from the seed barrel. The parrot in the square can't resist 'em."]]},
+ {item:'crackers',room:'tsquare',x0:430,x1:580,grant:'chapelKey',set:'pollyFed',say:[['polly',"CRACKERS! Pretty Polly! *squawk* Pieces of eight, pieces of eight!"],['rusty',"She's dropped something shiny — a little bronze key! Looks like it fits a chapel door."]]},
+ {item:'chapelKey',room:'tsquare',x0:360,x1:460,set:'chapelOpen',sfx:1,say:[['rusty',"The little key turns sweetly. The chapel door swings open."]]},
+ {item:'bellrope',room:'tchapel',x0:480,x1:720,set:'bell',sfx:1,say:[['rusty',"I knot the rope onto the bell and pull with all my weight. DONG! DONG! The curfew is lifted!"],['mayor',"The bell! Blessed be — the town is free of the curfew. The wall walk is open again."]]},
+ {item:'spectacles',room:'tsquare',x0:120,x1:280,set:'specs',say:[['mayor',"My spectacles! At last I can read the charts. Listen well, lad: Ironclad's vault needs the Three Medallions — Sun, Moon and Fire. And mind ye, smugglers whisper of a wax key-mould hidden in Sal's cellar..."]]},
+ {item:'waxmould',room:'tjail',x0:400,x1:620,set:'cell2',sfx:1,say:[['rusty',"I press the wax mould round the lockup key and file a copy... click! The cell is open."]]},
+ {item:'lever',room:'tdock',x0:300,x1:520,set:'crane',sfx:1,say:[['rusty',"The lever seats with a clunk. The crane creaks round and lowers the big crate — a step up to the high ledges!"]]}
 ];
 function runRule(u){
   if(u.set)flags[u.set]=true;
@@ -204,7 +252,7 @@ const G={mode:'title',room:'2,1',coins:0,taken:{},lives:5,inv:[],t:0,dialog:[],m
 const P={x:400,y:420,vx:0,vy:0,ground:true,face:1,climb:false,anim:'idle',fr:0,ft:0,dead:0,inv:0,act:0,actCb:null,safe:null,flying:false,coyote:0,buffer:0,jumpKey:null};
 const wickC={x:0,y:0};
 function rooms(){return ROOMS[G.room];}
-function roomNPCs(){return (NPCS[G.room]||[]).filter(n=>!n.crew||!flags.crew);}
+function roomNPCs(){return (NPCS[G.room]||[]).filter(n=>(!n.crew||!flags.crew)&&!(n.hide&&flags[n.hide]));}
 function say(who,text){G.dialog.push({who,text});}
 function defuse(){
   flags.defused=true;noise(0.35,0.19);snd(180,0.22,'triangle',70);G.shake=12;G.balls=[];
@@ -248,6 +296,22 @@ function talk(n){
   }else if(n.id==='admiral'){
     if(!flags.defused)say('admiral',"A cannonball with an eyepatch? Ha! One more step and I'll blast you to gravel!");
     else say('admiral',"Hic... my powder... soggy...");
+  }else if(n.id==='granny'){
+    if(!flags.catGone)say('granny',"That blasted cat has been sat on the fish ladder all week. Bring him a shiny fish and he'll move, sure as tides. Try the rock pools past the cove.");
+    else say('granny',"Up the roofs with ye, lad. The gulls drop all manner of sparkle up there.");
+  }else if(n.id==='mayor'){
+    if(!flags.specs)say('mayor',"I am blind as a bat without my spectacles — lost them somewhere in the confusion of the curfew. The town needs me to read the Admiral's charts!");
+    else say('mayor',"The Three Medallions, lad — Sun in the jungle temple, Moon in the drowned reef, Fire in the volcano forge. That's how ye open Ironclad's vault, mark me.");
+  }else if(n.id==='polly'){
+    say('polly',flags.pollyFed?"*squawk* Pretty Polly! Pieces of eight!":"*squawk* CRACKERS? Got crackers? Polly wants a cracker!");
+  }else if(n.id==='cobbler'){
+    if(!G.inv.includes('crackers')&&!flags.pollyFed)say('cobbler',"Crackers for the parrot, shoes for the walker, leather for the asking. Nothing's free in curfew times — but a coin purse talks.");
+    else say('cobbler',"Mind how ye go, cannonball.");
+  }else if(n.id==='guard'){
+    if(!flags.bell)say('guard',"Halt! Curfew's on by order of the Mayor. Nobody walks the wall till the chapel bell rings us free.");
+    else say('guard',"The bell! Blessed sound. Wall walk's open, lad — mind the drop.");
+  }else if(n.id==='cat'){
+    say('cat',"Mrrrow? *the cat eyes you with deep suspicion*");
   }
 }
 function lightWick(){
@@ -702,6 +766,26 @@ function drawFixtures(){
     cx.fillStyle='#b6823d';cx.fillRect(576,373,22,47);cx.fillStyle=beaconOn?'#ffde77':'#33242a';cx.fillRect(570,362,34,14);
     sign(beaconOn?'BEACON LIT':'LAMP IGNITER',588,345);
   }
+  if(key==='tdock'){
+    cx.strokeStyle='#3a2a18';cx.lineWidth=5;cx.beginPath();cx.moveTo(420,60);cx.lineTo(420,flags.crane?250:140);cx.stroke();
+    cx.fillStyle='#7a5a34';const cy=flags.crane?250:140;cx.fillRect(396,cy,48,42);
+    cx.strokeStyle='#4a3018';cx.lineWidth=2;cx.strokeRect(396,cy,48,42);
+    sign(flags.crane?'CRATE LOWERED':'CRANE — NO LEVER',420,120);
+  }
+  if(key==='tchapel'){
+    cx.fillStyle='#c8a030';cx.strokeStyle='#8a6a20';cx.lineWidth=2;
+    cx.beginPath();cx.moveTo(592,96);cx.quadraticCurveTo(592,64,610,62);cx.quadraticCurveTo(628,64,628,96);cx.closePath();cx.fill();cx.stroke();
+    cx.fillRect(588,94,44,7);cx.strokeRect(588,94,44,7);
+    cx.fillStyle='#8a6a20';cx.beginPath();cx.arc(610,105,4,0,7);cx.fill();
+    cx.strokeStyle='#c2a060';cx.lineWidth=3;
+    if(flags.bell){cx.beginPath();cx.moveTo(610,108);cx.lineTo(610,190);cx.stroke();}
+    sign(flags.bell?'THE CURFEW IS LIFTED':'THE CHAPEL BELL — NO ROPE',610,300);
+  }
+  if(key==='tjail'){
+    if(!flags.cell2){cx.fillStyle='#3a3f44';for(let x=646;x<700;x+=12)cx.fillRect(x,270,5,150);cx.fillRect(640,270,66,8);
+      sign('LOCKED CELL',668,250);}
+    else sign('CELL OPEN — EMPTY NOW, LUCKILY',668,250);
+  }
   if(key==='stores'){drawChest(633,420,flags.locker);sign(flags.locker?'LOCKER OPEN':'PURSER’S LOCKER',633,flags.locker?345:363);}
   if(key==='brig')drawBrigGate();
   for(const d of doorsAt(key)){
@@ -715,6 +799,7 @@ function drawFixtures(){
     if(key===b&&key!=='1,1')sign('‹',20,rooms().plats[0].y-24);
   }
 }
+const NPCIMG={granny:'npc_granny_gull',mayor:'npc_mayor_pumice',polly:'npc_polly_parrot',cobbler:'npc_cobbler_crabbe',guard:'npc_guard_snoozle',cat:'npc_cat'};
 function drawImgFeet(img,x,y,flip,alpha=1){if(!img.complete)return;cx.save();cx.globalAlpha=alpha;cx.translate(x,y);if(flip)cx.scale(-1,1);cx.drawImage(img,-img.width/2,-img.height);cx.restore();}
 function drawRusty(x,y,anim,fr,flip,rot=0,underwater=false){
   const s=IMG.rusty;if(!s.complete)return;const row=ANIM[anim][0];
@@ -739,9 +824,9 @@ function drawWorld(){
     if(n.id==='admiral'&&flags.defused){cx.save();cx.translate(n.x,n.y);cx.rotate(0.25);cx.globalAlpha=0.85;drawImgFeet(IMG.admiral,0,0,false);cx.restore();
       cx.fillStyle='#7cc23a';cx.beginPath();cx.arc(n.x-30,n.y-110+Math.sin(t*0.1)*4,4,0,7);cx.fill();continue;}
     let bob=n.id==='wick'?Math.sin(t*0.05)*1:0;
-    drawImgFeet(IMG[n.id],n.x,n.y+bob,n.id==='bill'||n.id==='sal'?P.x>n.x:false);
+    drawImgFeet(IMG[NPCIMG[n.id]||n.id],n.x,n.y+bob,['bill','sal','granny','cobbler','mayor'].includes(n.id)?P.x>n.x:false);
     if(n.id==='wick'&&!flags.wick){cx.fillStyle='rgba(0,0,0,0.45)';cx.fillRect(n.x-15,n.y-40,30,24);}
-    if(Math.abs(P.x-n.x)<90&&Math.abs(P.y-n.y)<50&&G.mode==='play'){cx.fillStyle='#fff';cx.font='bold 11px monospace';cx.textAlign='center';cx.fillText('[E]',n.x,n.y-IMG[n.id].height-6);cx.textAlign='left';}
+    if(Math.abs(P.x-n.x)<90&&Math.abs(P.y-n.y)<50&&G.mode==='play'){const ni=IMG[NPCIMG[n.id]||n.id];cx.fillStyle='#fff';cx.font='bold 11px monospace';cx.textAlign='center';cx.fillText('[E]',n.x,n.y-(ni?ni.height:60)-6);cx.textAlign='left';}
   }
   for(const rat of rooms().rats||[]){cx.fillStyle='rgba(8,14,8,0.25)';cx.beginPath();cx.ellipse(rat.x,423,14,4,0,0,7);cx.fill();}for(const rat of rooms().rats||[])drawImgFeet(IMG.rat,rat.x,420+Math.abs(Math.sin(t*0.2))*-2,rat.v>0);
   for(const b of G.balls){cx.fillStyle='#222';cx.beginPath();cx.arc(b.x,b.y,10,0,7);cx.fill();cx.fillStyle='#666';cx.beginPath();cx.arc(b.x-3,b.y-3,3,0,7);cx.fill();}
@@ -767,13 +852,13 @@ function drawHUD(){
   cx.fillStyle='#9a8660';cx.font='11px monospace';cx.fillText('Arrows move · Space jump',618,H+30);cx.fillText('E act/use · M map · N mute'+(window.MUTE?' [MUTED]':''),618,H+48);
 }
 function wrap(text,maxW){const words=text.split(' '),lines=[];let l='';for(const w of words){const t=l?l+' '+w:w;if(cx.measureText(t).width>maxW){lines.push(l);l=w;}else l=t;}if(l)lines.push(l);return lines;}
-const NAMES={rusty:'Rusty',bill:'Barnacle Bill',sal:'Sal',wick:'Wick',admiral:'Admiral Ironclad'};
+const NAMES={rusty:'Rusty',bill:'Barnacle Bill',sal:'Sal',wick:'Wick',admiral:'Admiral Ironclad',granny:'Granny Gull',mayor:'Mayor Pumice',polly:'Polly',cobbler:'Cobbler Crabbe',guard:'Guard Snoozle',cat:'The dock cat'};
 function drawDialog(){
   const d=G.dialog[0];const bx=40,by=300,bw=720,bh=160;
   cx.fillStyle='rgba(20,10,4,0.92)';cx.fillRect(bx,by,bw,bh);cx.strokeStyle='#ffd84a';cx.lineWidth=4;cx.strokeRect(bx,by,bw,bh);
   cx.strokeStyle='#c0392b';cx.lineWidth=2;cx.strokeRect(bx+6,by+6,bw-12,bh-12);
   cx.save();cx.beginPath();cx.rect(bx+12,by+12,110,bh-24);cx.clip();
-  if(d.who==='rusty')drawRusty(bx+67,by+bh-22,'idle',0,false);else{const im=IMG[d.who];const s=Math.min(1,(bh-30)/im.height);cx.save();cx.translate(bx+67,by+bh-14);cx.scale(s,s);cx.drawImage(im,-im.width/2,-im.height);cx.restore();}
+  if(d.who==='rusty')drawRusty(bx+67,by+bh-22,'idle',0,false);else{const im=IMG[NPCIMG[d.who]||d.who];const s=Math.min(1,(bh-30)/im.height);cx.save();cx.translate(bx+67,by+bh-14);cx.scale(s,s);cx.drawImage(im,-im.width/2,-im.height);cx.restore();}
   cx.restore();
   cx.fillStyle='#ffd84a';cx.font='bold 18px Georgia,serif';cx.fillText(NAMES[d.who],bx+135,by+34);
   cx.fillStyle='#f6ead0';cx.font='16px Georgia,serif';wrap(d.text,bw-160).forEach((l,i)=>cx.fillText(l,bx+135,by+60+i*22));
@@ -968,8 +1053,8 @@ function updateCut(skip){
 
 
 // ---------- map ----------
-const MAPPOS={'crater':[2,0],'slag':[2,2],'0,1':[4,2],'1,0':[6,0],'1,1':[6,2],'2,0':[8,0],'2,1':[8,2],'3,1':[10,2],'4,1':[12,2],'cliff':[14,2],'point':[16,2],'keeper':[16,0],'lamp':[18,0],'wreck':[15,4],'salvage':[17,4],'tide':[19,4],'pearl':[21,4],'5,1':[15,6],'quarter':[17,6],'stores':[19,6],'brig':[21,6],'6,1':[23,6]};
-const MAPLINKS=[['crater','slag'],['slag','0,1'],['0,1','1,1'],['1,0','1,1'],['1,1','2,1'],['2,0','2,1'],['2,1','3,1'],['3,1','4,1'],['4,1','cliff'],['cliff','point'],['point','keeper'],['keeper','lamp'],['point','wreck'],['wreck','salvage'],['salvage','tide'],['tide','pearl'],['5,1','quarter'],['quarter','stores'],['stores','brig'],['brig','6,1']];
+const MAPPOS={'crater':[2,0],'slag':[2,2],'0,1':[4,2],'1,0':[6,0],'1,1':[6,2],'2,0':[8,0],'2,1':[8,2],'3,1':[10,2],'dockside':[11,2],'tsquare':[12,1],'tmarket':[13,2],'4,1':[14,1],'cliff':[15,2],'point':[16,2],'keeper':[16,0],'lamp':[18,0],'wreck':[15,4],'salvage':[17,4],'tide':[19,4],'pearl':[21,4],'5,1':[15,6],'quarter':[17,6],'stores':[19,6],'brig':[21,6],'6,1':[23,6],'roofs':[11,0],'tdock':[13,4],'tchapel':[12,4],'tjail':[10,4],'twall':[9,1],'lookout':[14,0],'cove':[8,4],'dunes':[7,4],'shallows':[6,4],'rockpool':[9,5],'tcellar':[14,4]};
+const MAPLINKS=[['crater','slag'],['slag','0,1'],['0,1','1,1'],['1,0','1,1'],['1,1','2,1'],['2,0','2,1'],['2,1','3,1'],['3,1','dockside'],['dockside','tsquare'],['tsquare','tmarket'],['tmarket','4,1'],['dockside','roofs'],['tsquare','tchapel'],['tsquare','tjail'],['tmarket','tdock'],['dockside','twall'],['twall','lookout'],['lookout','cliff'],['2,1','cove'],['cove','dunes'],['dunes','shallows'],['cove','rockpool'],['4,1','tcellar'],['4,1','cliff'],['cliff','point'],['point','keeper'],['keeper','lamp'],['point','wreck'],['wreck','salvage'],['salvage','tide'],['tide','pearl'],['5,1','quarter'],['quarter','stores'],['stores','brig'],['brig','6,1']];
 function drawMap(){
   cx.fillStyle='#2a1c10';cx.fillRect(0,0,W,H+HUD);
   cx.fillStyle='#e8d8ae';cx.fillRect(30,26,740,420);
