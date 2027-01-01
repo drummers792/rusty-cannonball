@@ -96,7 +96,7 @@ function drawItem(id,x,y){
 // ---------- world ----------
 const flags={bridge:false,gate:false,ladder:false,wick:false,loaded:false,defused:false,grogGiven:false,metAdmiral:false,metBill:false,
   hatch:false,air:false,trade:false,cooled:false,beacon:false,sailed:false,locker:false,crew:false,
-  catGone:false,pollyFed:false,chapelOpen:false,bell:false,specs:false,cell2:false,crane:false};
+  catGone:false,pollyFed:false,chapelOpen:false,bell:false,specs:false,cell2:false,crane:false,wickMet:false};
 const R=(x,y,w,t)=>({x,y,w,t});
 const floor=t=>R(0,420,W,t);
 const ROOMS={
@@ -291,6 +291,7 @@ function talk(n){
     else if(flags.grogGiven)say('sal',"Sweet water from Gullwatch in the tin pail. Fiery grog for the Admiral. Don't get 'em mixed up!");
     else say('sal',"Me tap's drippin' grog all over the floor and I've nothing to catch it in. Fetch me a bucket and it's yours.");
   }else if(n.id==='wick'){
+    flags.wickMet=true;
     if(!flags.wick)say('wick',"W-who's there? I'm Wick. My flame blew out and it's so dark... could you... light me?");
     else say('wick',"I'll stick right by you, Rusty. No more stumbling around in the dark!");
   }else if(n.id==='admiral'){
@@ -336,7 +337,7 @@ function openMenu(){
   if(!P.ground||P.climb)return;
   const o=[];const near=(x,d=70)=>Math.abs(P.x-x)<d;
   for(const n of roomNPCs()){if(near(n.x,90)&&Math.abs(P.y-n.y)<50){
-    if(n.id==='wick'&&!flags.wick)o.push({t:'Light Wick with your fuse',f:lightWick});
+    if(n.id==='wick'&&!flags.wick&&flags.wickMet)o.push({t:'Light Wick with your fuse',f:lightWick});
     o.push({t:'Talk to '+n.name,f:()=>talk(n)});}}
   if(G.room==='1,0'&&flags.loaded&&near(560,110))o.push({t:'Climb into the cannon',f:fireCannon});
   for(const d of doorsAt(G.room))if(near(d.x,56)&&Math.abs(P.y-rooms().plats[0].y)<36)o.push({t:d.label,f:()=>useDoor(d)});

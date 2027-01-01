@@ -231,7 +231,7 @@ function route(save){
   patrol('R',()=>P.x>655);waitGround();
   walk(665);if(P.y>330)jump('',85);pick('rope');
   patrol('L',()=>P.x<310);waitGround();walk(300);statePair('rope-ladder',[282,26,38,300],()=>use('rope'));edge('L','0,1');
-  walk(640);statePair('cave-light',[200,175,300,235],()=>{choose('Light Wick');tick(53);quiet();here();});
+  walk(640);statePair('cave-light',[200,175,300,235],()=>{choose('Talk to Wick');choose('Light Wick');tick(53);quiet();here();});
   walk(448);jump('L');walk(65);jump('',90);walk(110);pick('powder');
   edge('L','slag');walk(580);statePair('lava-crossing',[270,421,255,50],()=>use('water'));
   edge('L','crater');walk(375);jump('',65);jump('R',65);walk(515);pick('ember');
