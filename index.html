@@ -824,6 +824,7 @@ function drawFixtures(){
     if(key===b&&key!=='1,1')sign('‹',20,rooms().plats[0].y-24);
   }
 }
+const NPCFACE={granny:'L',mayor:'R',cobbler:'L',polly:'L',guard:'L',cat:'L',bill:'L',sal:'L'};
 const NPCIMG={granny:'npc_granny_gull',mayor:'npc_mayor_pumice',polly:'npc_polly_parrot',cobbler:'npc_cobbler_crabbe',guard:'npc_guard_snoozle',cat:'npc_cat'};
 function drawImgFeet(img,x,y,flip,alpha=1){if(!img.complete)return;cx.save();cx.globalAlpha=alpha;cx.translate(x,y);if(flip)cx.scale(-1,1);cx.drawImage(img,-img.width/2,-img.height);cx.restore();}
 function drawRusty(x,y,anim,fr,flip,rot=0,underwater=false){
@@ -849,7 +850,8 @@ function drawWorld(){
     if(n.id==='admiral'&&flags.defused){cx.save();cx.translate(n.x,n.y);cx.rotate(0.25);cx.globalAlpha=0.85;drawImgFeet(IMG.admiral,0,0,false);cx.restore();
       cx.fillStyle='#7cc23a';cx.beginPath();cx.arc(n.x-30,n.y-110+Math.sin(t*0.1)*4,4,0,7);cx.fill();continue;}
     let bob=n.id==='wick'?Math.sin(t*0.05)*1:0;
-    drawImgFeet(IMG[NPCIMG[n.id]||n.id],n.x,n.y+bob,['bill','sal','granny','cobbler','mayor'].includes(n.id)?P.x>n.x:false);
+    const nf=NPCFACE[n.id];
+    drawImgFeet(IMG[NPCIMG[n.id]||n.id],n.x,n.y+bob,nf?(nf==='R'?P.x<n.x:P.x>n.x):false);
     if(n.id==='wick'&&!flags.wick){cx.fillStyle='rgba(0,0,0,0.45)';cx.fillRect(n.x-15,n.y-40,30,24);}
     if(Math.abs(P.x-n.x)<90&&Math.abs(P.y-n.y)<50&&G.mode==='play'){const ni=IMG[NPCIMG[n.id]||n.id];cx.fillStyle='#fff';cx.font='bold 11px monospace';cx.textAlign='center';cx.fillText('[E]',n.x,n.y-(ni?ni.height:60)-6);cx.textAlign='left';}
   }
