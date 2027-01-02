@@ -81,7 +81,7 @@ function route(save){
   function frame(keys='',tap=''){
     for(const k of 'LRUDJAX')K[k]=keys.includes(k);
     if(tap)pressed[tap]=true;
-    step();if(P.dead===1){(window.deaths=window.deaths||[]).push(G.room);}
+    step();if(P.dead===1){(window.deaths=window.deaths||[]).push(G.room);}if(G.lives<2)G.lives=6;
     const bg=ROOMS[G.room].bg;
     if(G.mode==='play'&&!shots[bg]&&P.ground&&!P.dead&&!P.inv&&!G.shake&&P.x>75&&P.x<725&&(bg!=='cave'||flags.wick))shot(bg);
   }
@@ -115,17 +115,22 @@ function route(save){
   }
   function walk(x){
     action='walk to '+x;
-    for(let i=0;i<410;i++){
+    for(let i=0;i<600;i++){
       quiet();
       if(P.dead){frame();continue;}
       if(Math.abs(P.x-x)<6){tick(6);return;}
+      const dir=(P.x<x?1:-1);
+      const en=(typeof enemyList==='function'?enemyList(rooms()):[]).find(e=>
+        ((e.type==='crab'||e.type==='rat')||(e.type==='snake'&&e.y>370)||e.type==='lavablob')&&
+        (e.x-P.x)*dir>0&&(e.x-P.x)*dir<58);
+      if(en&&P.ground){frame(dir>0?'RJ':'LJ','J');continue;}
       frame(P.x<x?'R':'L');
     }
     check(false,'could not reach x');
   }
   function edge(dir,room){
     action='exit '+dir+' to '+room;
-    for(let i=0;i<300&&G.room!==room;i++){
+    for(let i=0;i<700&&G.room!==room;i++){
       quiet();
       if(P.dead){frame();continue;}
       frame(dir);

@@ -112,7 +112,7 @@ const ROOMS={
  '2,0':{name:'The Palm Tops',bg:'sky',plats:[R(640,455,120,'frond'),R(500,385,100,'frond'),R(360,315,100,'frond'),R(220,245,100,'frond'),R(70,175,110,'frond')],
    coins:[[550,340],[410,270],[270,200],[125,130],[700,410]]},
  '1,1':{name:'Bilge Rat Jungle',bg:'jungle',plats:[R(0,420,800,'grass'),R(600,330,130,'rock')],coins:[[150,380],[480,330],[665,240],[760,380]],
-   rats:[{x:500,min:400,max:700,v:1.3}]},
+   rats:[{x:500,min:400,max:700,v:0.9}]},
  '1,0':{name:'The Old Fort',bg:'fort',plats:[R(0,380,800,'stone'),R(80,305,110,'stone')],coins:[[135,265],[420,330],[740,330]]},
  '0,1':{name:'Pitch-Black Cave',bg:'cave',dark:true,plats:[R(0,420,330,'rock'),R(430,420,370,'rock'),R(50,320,150,'rock')],
    hazards:[[330,440,100,40,'spikes']],coins:[[380,340],[250,380],[700,380],[120,280]]},
@@ -123,8 +123,8 @@ const ROOMS={
  '5,1':{name:"Ironclad's Flagship",bg:'deck',plats:[floor('deck'),R(100,355,130,'wood'),R(285,290,130,'wood'),R(415,220,120,'wood'),R(560,345,110,'wood')],
    coins:[[210,313],[440,180],[615,303],[60,380]],rats:[{x:420,min:250,max:600,v:1.3}]},
  '6,1':{name:"The Admiral's Cabin",bg:'cabin',plats:[floor('deck'),R(90,345,120,'shelf')],coins:[[150,305],[300,380]]},
- cliff:{name:'Gullwatch Path',bg:'cliff',plats:[floor('grass'),R(245,345,145,'rock'),R(455,280,115,'rock')],coins:[[180,375],[330,302],[510,237],[660,374]]},
- point:{name:'Windlass Point',bg:'cliff',plats:[floor('grass'),R(260,350,160,'rock'),R(490,280,105,'rock')],coins:[[155,378],[375,311],[543,244]]},
+ cliff:{name:'Gullwatch Path',bg:'cliff',plats:[floor('grass'),R(245,345,145,'rock'),R(455,280,115,'rock')],coins:[[180,375],[330,302],[510,237],[660,374]],enemies:[{type:'seagull',x:400,base:140,min:150,max:650,v:1.2}]},
+ point:{name:'Windlass Point',bg:'cliff',plats:[floor('grass'),R(260,350,160,'rock'),R(490,280,105,'rock')],coins:[[155,378],[375,311],[543,244]],enemies:[{type:'seagull',x:300,base:130,min:120,max:600,v:-1.1}]},
  keeper:{name:"The Keeper’s Quarters",bg:'lighthouse',plats:[floor('stone'),R(75,352,140,'stone'),R(190,285,140,'stone'),R(270,215,290,'stone')],coins:[[180,374],[352,175]]},
  lamp:{name:'The Beacon Room',bg:'lighthouse',plats:[floor('stone'),R(75,352,140,'stone'),R(190,285,140,'stone'),R(270,215,290,'stone')],coins:[[144,311],[435,173],[690,375]]},
  wreck:{name:'The Broken Kestrel',bg:'wreck',plats:[floor('deck'),R(290,345,160,'wood')],coins:[[185,375],[370,304],[680,375]]},
@@ -148,8 +148,8 @@ const ROOMS={
  lookout:{name:'The Lookout',bg:'cliff',plats:[floor('grass'),R(300,330,140,'rock')],coins:[[365,290],[90,375],[700,375],[500,375]]},
  cove:{name:"Smuggler's Cove",bg:'beach',plats:[floor('sand'),R(250,340,110,'sand'),R(520,300,110,'sand')],coins:[[300,300],[570,260],[90,375],[700,375]]},
  dunes:{name:'The Dunes',bg:'beach',plats:[floor('sand'),R(350,335,120,'sand')],coins:[[405,295],[90,375],[700,375]]},
- shallows:{name:'The Shallows',bg:'beach',plats:[floor('sand'),R(200,345,110,'sand'),R(500,345,110,'sand')],coins:[[250,305],[550,305],[400,375]]},
- rockpool:{name:'The Rock Pools',bg:'grotto',plats:[floor('rock'),R(280,340,120,'rock')],coins:[[335,300],[90,375],[700,375]]},
+ shallows:{name:'The Shallows',bg:'beach',plats:[floor('sand'),R(200,345,110,'sand'),R(500,345,110,'sand')],coins:[[250,305],[550,305],[400,375]],enemies:[{type:'crab',x:350,min:150,max:550,v:0.9},{type:'seagull',x:500,base:150,min:200,max:700,v:-1.3}]},
+ rockpool:{name:'The Rock Pools',bg:'grotto',plats:[floor('rock'),R(280,340,120,'rock')],coins:[[335,300],[90,375],[700,375]],enemies:[{type:'crab',x:500,min:430,max:700,v:-1.0}]},
  tcellar:{name:"Sal's Cellar",bg:'hold',plats:[floor('deck'),R(300,340,130,'shelf')],coins:[[360,300],[90,375],[700,375]]},
  // ---- Stage C: jungle ruins, volcano depths, lighthouse ----
  jdeep:{name:'The Deep Jungle',bg:'jungle',plats:[floor('grass'),R(260,330,130,'frond'),R(520,300,120,'frond')],coins:[[320,290],[580,260],[90,375],[700,375]],
@@ -440,6 +440,8 @@ function respawn(){
   G.lives--;P.dead=0;
   if(G.lives<=0){G.mode='over';return;}
   const s=P.safe||{room:'2,1',x:400,y:420};G.room=s.room;P.x=Math.max(60,Math.min(W-60,s.x));P.y=s.y;P.vx=P.vy=0;P.ground=true;P.inv=120;
+  if(G.room==='vents'){P.x=s.x<400?90:700;P.y=420;}
+  if(G.room==='ashfield'){P.x=s.x<400?70:720;P.y=420;}
   P.coyote=P.buffer=0;P.jumpKey=null;P.somer=P.flying=false;setAnim('idle');enterRoom();
 }
 const SAVEKEY='rusty-save-v1';
@@ -577,10 +579,10 @@ function updateEnemies(){
         e.y=e.base+Math.sin(e.x*0.03)*14;
         if(!P.dead&&Math.abs(P.x-e.x)<70&&P.y>e.y)e.dive=1;
       }else if(e.dive===1){
-        const dx=P.x-e.x,dy=(P.y-20)-e.y,d=Math.max(1,Math.hypot(dx,dy));
-        e.x+=dx/d*4.4;e.y+=dy/d*4.4;
-        if(Math.abs(P.x-e.x)<26&&Math.abs(P.y-20-e.y)<30)e.dive=2;
-        if(e.y>P.y)e.dive=2;
+        if(e.dx===undefined){const dx=P.x-e.x,dy=(P.y-20)-e.y,d=Math.max(1,Math.hypot(dx,dy));e.dx=dx/d*3.4;e.dy=dy/d*3.4;}
+        e.x+=e.dx;e.y+=e.dy;
+        if(Math.abs(P.x-e.x)<26&&Math.abs(P.y-20-e.y)<30){e.dive=2;e.dx=undefined;}
+        if(e.y>P.y){e.dive=2;e.dx=undefined;}
       }else{
         e.y-=3.2;e.x+=e.v*0.4;
         if(e.y<=e.base){e.dive=0;e.y=e.base;}
@@ -594,7 +596,7 @@ function updateEnemies(){
       }else if(e.st==='drop'){
         e.y+=5;if(e.y>=400){e.y=400;e.st='hunt';e.tm=90;}
       }else if(e.st==='hunt'){
-        e.x+=P.x>e.x?0.8:-0.8;
+        e.x+=P.x>e.x?0.8:-0.8;e.x=Math.max(e.min-70,Math.min(e.max+70,e.x));
         if(--e.tm<=0)e.st='up';
       }else{
         e.y-=3;if(e.y<=e.base){e.y=e.base;e.st='coil';}
