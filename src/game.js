@@ -59,9 +59,14 @@ const ITEMS={
   token:{name:'a brass signal token'},cellKey:{name:'the brig key'},
   fish:{name:'a shiny fish'},purse:{name:'a coin purse'},crackers:{name:'a twist of crackers'},
   spectacles:{name:'the Mayor’s spectacles'},lever:{name:'a crane lever'},waxmould:{name:'a wax key mould'},
-  chapelKey:{name:'a little bronze key'},bellrope:{name:'a bell rope'}
+  chapelKey:{name:'a little bronze key'},bellrope:{name:'a bell rope'},
+  machete:{name:'a jungle machete'},banana:{name:'a ripe banana'},idol:{name:'the golden idol'},
+  mirrorshard:{name:'a mirror shard'},sunmedallion:{name:'the Sun Medallion'},bellows:{name:'the smith’s bellows'},
+  ironore:{name:'a lump of iron ore'},firemedallion:{name:'the Fire Medallion'},heatboots:{name:'heat-proof boots'},
+  lampoil:{name:'a flask of lamp oil'},lenscloth:{name:'a lens cloth'},crank:{name:'a crank handle'},
+  telescope:{name:'a brass spyglass'}
 };
-const ITEMW={plank:46,bucket:30,grog:30,key:26,rope:36,powder:32,crowbar:38,helmet:34,pearl:22,springBucket:28,water:28,ember:20,token:24,cellKey:26,fish:36,purse:26,crackers:26,spectacles:26,lever:32,waxmould:30,chapelKey:22,bellrope:34};
+const ITEMW={plank:46,bucket:30,grog:30,key:26,rope:36,powder:32,crowbar:38,helmet:34,pearl:22,springBucket:28,water:28,ember:20,token:24,cellKey:26,fish:36,purse:26,crackers:26,spectacles:26,lever:32,waxmould:30,chapelKey:22,bellrope:34,machete:38,banana:30,idol:30,mirrorshard:32,sunmedallion:28,bellows:34,ironore:28,firemedallion:28,heatboots:32,lampoil:22,lenscloth:30,crank:32,telescope:36};
 const ITEMSPMAP={bellrope:'rope'};
 function drawItem(id,x,y){
   const sp=IMG['sp_'+(ITEMSPMAP[id]||id)];
@@ -96,7 +101,9 @@ function drawItem(id,x,y){
 // ---------- world ----------
 const flags={bridge:false,gate:false,ladder:false,wick:false,loaded:false,defused:false,grogGiven:false,metAdmiral:false,metBill:false,
   hatch:false,air:false,trade:false,cooled:false,beacon:false,sailed:false,locker:false,crew:false,
-  catGone:false,pollyFed:false,chapelOpen:false,bell:false,specs:false,cell2:false,crane:false,wickMet:false};
+  catGone:false,pollyFed:false,chapelOpen:false,bell:false,specs:false,cell2:false,crane:false,wickMet:false,
+  vinesGone:false,moHelp:false,templeOpen:false,tilesOK:false,mirror:false,forgeLit:false,forged:false,
+  crankIn:false,oiled:false,lensClean:false,spotted:false,boots:false,sunMed:false,fireMed:false};
 const R=(x,y,w,t)=>({x,y,w,t});
 const floor=t=>R(0,420,W,t);
 const ROOMS={
@@ -114,7 +121,7 @@ const ROOMS={
  '4,1':{name:"Sal's Smuggler Tavern",bg:'tavern',plats:[floor('deck'),R(60,345,160,'shelf'),R(300,270,120,'shelf'),R(485,245,90,'shelf'),R(620,220,140,'shelf')],
    coins:[[130,305],[690,180],[360,230]]},
  '5,1':{name:"Ironclad's Flagship",bg:'deck',plats:[floor('deck'),R(100,355,130,'wood'),R(285,290,130,'wood'),R(415,220,120,'wood'),R(560,345,110,'wood')],
-   coins:[[210,313],[440,180],[615,303],[60,380]],rats:[{x:420,min:120,max:760,v:1.6}]},
+   coins:[[210,313],[440,180],[615,303],[60,380]],rats:[{x:420,min:250,max:600,v:1.3}]},
  '6,1':{name:"The Admiral's Cabin",bg:'cabin',plats:[floor('deck'),R(90,345,120,'shelf')],coins:[[150,305],[300,380]]},
  cliff:{name:'Gullwatch Path',bg:'cliff',plats:[floor('grass'),R(245,345,145,'rock'),R(455,280,115,'rock')],coins:[[180,375],[330,302],[510,237],[660,374]]},
  point:{name:'Windlass Point',bg:'cliff',plats:[floor('grass'),R(260,350,160,'rock'),R(490,280,105,'rock')],coins:[[155,378],[375,311],[543,244]]},
@@ -143,15 +150,50 @@ const ROOMS={
  dunes:{name:'The Dunes',bg:'beach',plats:[floor('sand'),R(350,335,120,'sand')],coins:[[405,295],[90,375],[700,375]]},
  shallows:{name:'The Shallows',bg:'beach',plats:[floor('sand'),R(200,345,110,'sand'),R(500,345,110,'sand')],coins:[[250,305],[550,305],[400,375]]},
  rockpool:{name:'The Rock Pools',bg:'grotto',plats:[floor('rock'),R(280,340,120,'rock')],coins:[[335,300],[90,375],[700,375]]},
- tcellar:{name:"Sal's Cellar",bg:'hold',plats:[floor('deck'),R(300,340,130,'shelf')],coins:[[360,300],[90,375],[700,375]]}
+ tcellar:{name:"Sal's Cellar",bg:'hold',plats:[floor('deck'),R(300,340,130,'shelf')],coins:[[360,300],[90,375],[700,375]]},
+ // ---- Stage C: jungle ruins, volcano depths, lighthouse ----
+ jdeep:{name:'The Deep Jungle',bg:'jungle',plats:[floor('grass'),R(260,330,130,'frond'),R(520,300,120,'frond')],coins:[[320,290],[580,260],[90,375],[700,375]],
+   enemies:[{type:'snake',x:250,base:180,min:120,max:330,v:0}]},
+ templegate:{name:'The Temple Gate',bg:'temple',plats:[floor('grass'),R(120,335,120,'stone'),R(560,335,120,'stone')],coins:[[180,295],[620,295],[400,375],[700,375]],
+   enemies:[{type:'snake',x:200,base:170,min:140,max:330,v:0}]},
+ thall:{name:'The Temple Hall',bg:'temple',plats:[floor('stone'),R(240,320,110,'stone'),R(480,320,110,'stone')],coins:[[295,280],[535,280],[90,375],[700,375]],
+   enemies:[{type:'bat',x:300,base:150,min:100,max:700,v:1.8},{type:'bat',x:550,base:210,min:100,max:700,v:-1.4}]},
+ tmural:{name:'The Mural Room',bg:'temple',plats:[floor('stone'),R(330,330,140,'stone')],coins:[[400,290],[90,375],[700,375]]},
+ tmirror:{name:'The Mirror Chamber',bg:'temple',plats:[floor('stone'),R(140,330,110,'stone'),R(560,330,110,'stone')],coins:[[195,290],[615,290],[400,375]],
+   enemies:[{type:'bat',x:400,base:160,min:100,max:700,v:1.6}]},
+ tsanctum:{name:'The Sun Sanctum',bg:'temple',plats:[floor('stone'),R(330,300,140,'stone')],coins:[[200,375],[600,375],[400,240]]},
+ ashfield:{name:'The Ash Flats',bg:'volcano',plats:[floor('rock'),R(300,330,130,'rock')],coins:[[365,290],[90,375],[700,375],[500,375]],
+   enemies:[{type:'lavablob',x:430,min:400,max:480,v:0.9}]},
+ vents:{name:'The Steam Vents',bg:'volcano',plats:[floor('rock'),R(240,335,115,'rock'),R(480,335,115,'rock')],coins:[[300,295],[540,295],[700,375]],
+   enemies:[{type:'lavablob',x:300,min:270,max:340,v:-0.9}]},
+ forge:{name:'The Volcano Forge',bg:'forge',plats:[floor('rock'),R(120,335,120,'rock'),R(560,335,120,'rock')],coins:[[180,295],[620,295],[400,375]]},
+ lhbase:{name:'The Lighthouse Base',bg:'lighthouse',plats:[floor('stone'),R(150,335,120,'stone')],coins:[[210,295],[90,375],[700,375]]},
+ jriver:{name:'The Jungle River',bg:'river',plats:[floor('grass'),R(280,335,120,'rock'),R(520,300,120,'rock')],coins:[[340,295],[580,260],[90,375],[700,375]],
+   enemies:[{type:'snake',x:450,base:160,min:380,max:560,v:0}]},
+ jshrine:{name:'The Jungle Shrine',bg:'temple',plats:[floor('grass'),R(340,330,120,'stone')],coins:[[400,290],[200,375],[600,375],[90,375]]},
+ overlook:{name:'The Caldera Rim',bg:'volcano',plats:[floor('rock'),R(300,320,130,'rock')],coins:[[365,280],[90,375],[700,375],[500,375]],
+   enemies:[{type:'lavablob',x:420,min:390,max:470,v:0.9}]},
+ lhmid:{name:'The Lens Room',bg:'lamproom',plats:[floor('stone'),R(300,330,130,'stone'),R(520,300,120,'stone')],coins:[[365,290],[580,260],[90,375]]}
 };
 const LINKS=[
  ['slag','0,1'],['crater','slag'],['0,1','1,1',()=>flags.gate],['1,1','2,1'],['2,1','3,1'],
  ['3,1','dockside'],['dockside','tsquare'],['tsquare','tmarket'],['tmarket','4,1'],['cove','dunes'],['dunes','shallows'],
  ['4,1','cliff'],['cliff','point'],['point','keeper'],['keeper','lamp'],['wreck','salvage',()=>flags.hatch],
- ['tide','pearl'],['5,1','quarter'],['stores','brig']
+ ['tide','pearl'],['5,1','quarter'],['stores','brig'],
+ ['jdeep','jriver'],['jriver','templegate'],['vents','ashfield'],['ashfield','crater']
 ];
 const DOORS=[
+ ['2,0',700,'jdeep',90,'Deep jungle trail'],
+ ['templegate',150,'jshrine',650,'Shrine alcove'],
+ ['templegate',620,'thall',90,'Temple entrance',()=>flags.templeOpen,'The great stone door is sealed. The statue beside it is missing something.'],
+ ['thall',120,'tmural',400,'Mural room'],
+ ['thall',680,'tmirror',90,'Inner door',()=>flags.tilesOK,'A stone door carved with a sun, a moon and stars. It will not budge.'],
+ ['tmirror',680,'tsanctum',400,'Sanctum door',()=>flags.mirror,'Sealed tight. A shaft of light falls on an empty bronze bracket beside the door.'],
+ ['vents',620,'forge',90,'Forge door'],
+ ['ashfield',80,'overlook',700,'Caldera rim path'],
+ ['keeper',150,'lhbase',90,'Lighthouse door'],
+ ['lhbase',700,'lhmid',90,'Ride the lift',()=>flags.crankIn&&flags.oiled,'The lift is dead — the crank shaft is missing its handle and the gears look bone dry.'],
+ ['lhmid',700,'lamp',90,'Up to the beacon'],
  ['point',280,'wreck',100,'Wreck steps'],
  ['salvage',700,'tide',100,'Dive passage',()=>flags.air,'I need a diving helmet before I go under.'],
  ['quarter',720,'stores',525,'Below decks'],
@@ -174,7 +216,11 @@ let items=[{id:'plank',room:'2,1',x:130,y:420},{id:'key',room:'2,0',x:125,y:175}
  {id:'crowbar',room:'point',x:160,y:420},{id:'helmet',room:'salvage',x:490,y:275},
  {id:'pearl',room:'pearl',x:655,y:420},{id:'ember',room:'crater',x:515,y:280},
  {id:'fish',room:'rockpool',x:340,y:420},{id:'purse',room:'shallows',x:250,y:420},{id:'spectacles',room:'cove',x:560,y:420},
- {id:'lever',room:'dunes',x:400,y:420},{id:'waxmould',room:'tcellar',x:500,y:420},{id:'bellrope',room:'tchapel',x:620,y:330}];
+ {id:'lever',room:'dunes',x:400,y:420},{id:'waxmould',room:'tcellar',x:500,y:420},{id:'bellrope',room:'tchapel',x:620,y:330},
+ {id:'machete',room:'2,0',x:700,y:455},{id:'banana',room:'2,1',x:700,y:420},{id:'mirrorshard',room:'tmural',x:500,y:420},
+ {id:'bellows',room:'1,0',x:200,y:380},{id:'ironore',room:'slag',x:140,y:420},{id:'crank',room:'tdock',x:350,y:420},
+ {id:'lampoil',room:'tdock',x:120,y:420},{id:'lenscloth',room:'roofs',x:200,y:420},{id:'telescope',room:'lhbase',x:210,y:335},
+ {id:'sunmedallion',room:'tsanctum',x:400,y:420}];
 const NPCS={
  '2,1':[{id:'bill',name:'Barnacle Bill',x:260,y:420}],
  '4,1':[{id:'sal',name:'Sal',x:520,y:420}],
@@ -185,7 +231,10 @@ const NPCS={
  dockside:[{id:'granny',name:'Granny Gull',x:170,y:420},{id:'cat',name:'the dock cat',x:390,y:420,hide:'catGone'}],
  tsquare:[{id:'mayor',name:'Mayor Pumice',x:200,y:420},{id:'polly',name:'Polly the parrot',x:500,y:420}],
  tmarket:[{id:'cobbler',name:'Cobbler Crabbe',x:400,y:420}],
- twall:[{id:'guard',name:'Guard Snoozle',x:640,y:420}]
+ twall:[{id:'guard',name:'Guard Snoozle',x:640,y:420}],
+ jdeep:[{id:'monkey',name:'Monkey Mo',x:560,y:420}],
+ forge:[{id:'smith',name:'Smith Ember',x:350,y:420}],
+ lhbase:[{id:'keepern',name:'Keeper Lumen',x:400,y:420}]
 };
 const LADDER={x:300,w:34};
 function roomWalls(key){
@@ -193,6 +242,7 @@ function roomWalls(key){
   if(key==='6,1'&&!flags.defused)w.push([640,0,160,420]);
   if(key==='brig'&&!flags.crew)w.push([620,0,20,420]);
   if(key==='tjail'&&!flags.cell2)w.push([640,0,20,420]);
+  if(key==='jdeep'&&!flags.vinesGone)w.push([740,0,60,480]);
   return w;
 }
 function roomPlats(key){
@@ -236,11 +286,22 @@ const USES=[
  {item:'bellrope',room:'tchapel',x0:480,x1:720,set:'bell',sfx:1,say:[['rusty',"I knot the rope onto the bell and pull with all my weight. DONG! DONG! The curfew is lifted!"],['mayor',"The bell! Blessed be — the town is free of the curfew. The wall walk is open again."]]},
  {item:'spectacles',room:'tsquare',x0:120,x1:280,set:'specs',say:[['mayor',"My spectacles! At last I can read the charts. Listen well, lad: Ironclad's vault needs the Three Medallions — Sun, Moon and Fire. And mind ye, smugglers whisper of a wax key-mould hidden in Sal's cellar..."]]},
  {item:'waxmould',room:'tjail',x0:400,x1:620,set:'cell2',sfx:1,say:[['rusty',"I press the wax mould round the lockup key and file a copy... click! The cell is open."]]},
- {item:'lever',room:'tdock',x0:300,x1:520,set:'crane',sfx:1,say:[['rusty',"The lever seats with a clunk. The crane creaks round and lowers the big crate — a step up to the high ledges!"]]}
+ {item:'lever',room:'tdock',x0:300,x1:520,set:'crane',sfx:1,fn:()=>items.push({id:'heatboots',room:'tdock',x:550,y:335}),say:[['rusty',"The lever seats with a clunk. The crane creaks round and lowers the big crate — a step up to the high ledges!"]]},
+ {item:'machete',room:'jdeep',x0:500,x1:790,set:'vinesGone',sfx:1,say:[['rusty',"Hah! Take that, you green spaghetti. The way east is clear."]]},
+ {item:'banana',room:'jdeep',x0:480,x1:660,grant:'idol',set:'moHelp',say:[['monkey',"Ook! Banana! You are a friend of Mo. Here — shiny statue thing. Mo found it, Mo trades it!"],['rusty',"A golden idol... this looks like it belongs somewhere grand."]]},
+ {item:'idol',room:'templegate',x0:330,x1:500,set:'templeOpen',sfx:1,say:[['rusty',"The idol slots into the statue's empty hands. Stone grinds on stone — the temple door is open!"]]},
+ {item:'mirrorshard',room:'tmirror',x0:330,x1:520,set:'mirror',sfx:1,say:[['rusty',"The shard wedges into the bronze bracket. Light bounces across the chamber — the sanctum door grinds open!"]]},
+ {item:'bellows',room:'forge',x0:180,x1:430,set:'forgeLit',sfx:1,say:[['smith',"My bellows! Pump them at the hearth, lad — feel that roar! The forge lives again!"]]},
+ {item:'ironore',room:'forge',x0:180,x1:430,cond:()=>flags.forgeLit,grant:'firemedallion',set:'forged',sfx:1,say:[['smith',"Into the crucible with it... Hammer and heat, lad, hammer and heat. Behold — the Fire Medallion, fresh from the flame!"]]},
+ {item:'crank',room:'lhbase',x0:600,x1:780,set:'crankIn',sfx:1,say:[['rusty',"The crank handle seats onto the lift shaft. Now, these gears still sound bone dry..."]]},
+ {item:'lampoil',room:'lhbase',x0:600,x1:780,set:'oiled',sfx:1,say:[['rusty',"A good glug of oil and the gears purr. The lift should run now!"]]},
+ {item:'lenscloth',room:'lhmid',x0:280,x1:640,set:'lensClean',sfx:1,say:[['rusty',"Polish, polish... there! The great lens shines like a fresh doubloon."]]},
+ {item:'telescope',room:'lamp',x0:240,x1:720,set:'spotted',say:[['rusty',"Out beyond the reef — that's Ironclad's flagship, anchored in the hidden cove. I can see the powder hatches. One day soon, Admiral..."]]}
 ];
 function runRule(u){
   if(u.set)flags[u.set]=true;
-  if(u.grant)G.inv.push(u.grant);
+  if(u.grant==='firemedallion'){flags.fireMed=true;}
+  else if(u.grant)G.inv.push(u.grant);
   if(u.sfx)SFX.ok();
   for(const line of u.say||[])say(line[0],line[1]);
   if(u.cut)startCut(u.cut);
@@ -311,6 +372,17 @@ function talk(n){
   }else if(n.id==='guard'){
     if(!flags.bell)say('guard',"Halt! Curfew's on by order of the Mayor. Nobody walks the wall till the chapel bell rings us free.");
     else say('guard',"The bell! Blessed sound. Wall walk's open, lad — mind the drop.");
+  }else if(n.id==='monkey'){
+    if(!flags.moHelp)say('monkey',"Ook ook! Mo is HUNGRY. Mo trades shiny things for yellow bendy fruit. The temple statue wants its treasure back, ook!");
+    else say('monkey',"Banana friend! The temple eats explorers, ook. Mind the tiles — the wall-pictures tell the steps.");
+  }else if(n.id==='smith'){
+    if(!flags.forgeLit)say('smith',"The forge is cold as a fish's handshake. My bellows were taken by the fort folk up the coast. Without a draught I cannot light her.");
+    else if(!flags.forged)say('smith',"She burns! Now bring me iron ore — the slag heap outside is full of it — and I'll forge what ye need.");
+    else say('smith',"The Fire Medallion is yours, lad. One of three, if the old songs are true.");
+  }else if(n.id==='keepern'){
+    if(!flags.crankIn||!flags.oiled)say('keepern',"The lift's been dead since the storm took the crank handle. And even with a handle, those gears will need oil. I keep the beacon regardless — leg by leg.");
+    else if(!flags.lensClean)say('keepern',"The lift runs! Up top the great lens is grimy as a gull's conscience. Gulls steal anything shiny — check the roofs if ye need a cloth.");
+    else say('keepern',"A clean lens and a lit lamp. Use my spyglass up there — see what Ironclad is plotting on the horizon.");
   }else if(n.id==='cat'){
     say('cat',"Mrrrow? *the cat eyes you with deep suspicion*");
   }
@@ -342,14 +414,18 @@ function openMenu(){
   if(G.room==='1,0'&&flags.loaded&&near(560,110))o.push({t:'Climb into the cannon',f:fireCannon});
   for(const d of doorsAt(G.room))if(near(d.x,56)&&Math.abs(P.y-rooms().plats[0].y)<36)o.push({t:d.label,f:()=>useDoor(d)});
   for(const it of items)if(it.room===G.room&&near(it.x,45)&&Math.abs(P.y-it.y)<60)o.push({t:'Pick up '+ITEMS[it.id].name,f:()=>{
-    if(G.inv.length>=3){say('rusty',"My arms are full! I can only carry three things. Drop something first.");return;}
-    items.splice(items.indexOf(it),1);G.inv.push(it.id);SFX.pick();}});
+    if(G.inv.length>=3&&it.id!=='sunmedallion'){say('rusty',"My arms are full! I can only carry three things. Drop something first.");return;}
+    items.splice(items.indexOf(it),1);
+    if(it.id==='sunmedallion'){flags.sunMed=true;SFX.ok();say('rusty',"The Sun Medallion! Warm as a summer noon. One of three — the Mayor was right. It hums against my shell.");}
+    else{G.inv.push(it.id);SFX.pick();}}});
   for(const id of G.inv)o.push({t:'Use / drop '+ITEMS[id].name,f:()=>useItem(id)});
   if(!o.length){say('rusty',"Nothing here to do, and nothing in my pockets.");return;}
   G.menu={opts:o,sel:0};G.mode='menu';
 }
 function useItem(id){
-  const u=USES.find(u=>u.item===id&&u.room===G.room&&P.x>=u.x0&&P.x<=u.x1);
+  if(id==='heatboots'){G.inv.splice(G.inv.indexOf(id),1);flags.boots=true;SFX.ok();
+    say('rusty',"On go the heat-proof boots. Heavy as a cannonball's mother-in-law, but my feet are fireproof now.");return;}
+  const u=USES.find(u=>u.item===id&&u.room===G.room&&P.x>=u.x0&&P.x<=u.x1&&(!u.cond||u.cond()));
   G.inv.splice(G.inv.indexOf(id),1);
   if(u){if(id!=='bucket')SFX.ok();runRule(u);}
   else{items.push({id,room:G.room,x:P.x,y:P.y});SFX.drop();}
@@ -478,10 +554,60 @@ function animStep(){
 }
 
 // ---------- enemies ----------
+function enemyList(r){
+  if(!r)return[];
+  if(!r._en){r._en=[...(r.rats||[]).map(rat=>({type:'rat',...rat})),...(r.enemies||[]).map(e=>({...e}))];}
+  return r._en;
+}
 function updateEnemies(){
   const r=rooms();
-  for(const rat of r.rats||[]){rat.x+=rat.v;if(rat.x<rat.min||rat.x>rat.max){rat.v=-rat.v;rat.x+=rat.v;}
-    if(!P.dead&&playerHit(rat.x-11,380,22,37))die();}
+  for(const e of enemyList(r)){
+    if(e.type==='rat'||e.type==='crab'){
+      e.x+=e.v;if(e.x<e.min||e.x>e.max){e.v=-e.v;e.x+=e.v;}
+      const w=e.type==='crab'?16:11,h=e.type==='crab'?20:37,yb=e.type==='crab'?404:380;
+      if(!P.dead&&playerHit(e.x-w,yb,w*2,h))die();
+    }else if(e.type==='bat'){
+      e.x+=e.v;if(e.x<e.min||e.x>e.max){e.v=-e.v;e.x+=e.v;}
+      e.y=e.base+Math.sin(e.x*0.045)*26;
+      if(!P.dead&&playerHit(e.x-13,e.y-10,26,20))die();
+    }else if(e.type==='seagull'){
+      if(e.dive===undefined){e.dive=0;e.y=e.base;}
+      if(e.dive===0){
+        e.x+=e.v;if(e.x<e.min||e.x>e.max){e.v=-e.v;e.x+=e.v;}
+        e.y=e.base+Math.sin(e.x*0.03)*14;
+        if(!P.dead&&Math.abs(P.x-e.x)<70&&P.y>e.y)e.dive=1;
+      }else if(e.dive===1){
+        const dx=P.x-e.x,dy=(P.y-20)-e.y,d=Math.max(1,Math.hypot(dx,dy));
+        e.x+=dx/d*4.4;e.y+=dy/d*4.4;
+        if(Math.abs(P.x-e.x)<26&&Math.abs(P.y-20-e.y)<30)e.dive=2;
+        if(e.y>P.y)e.dive=2;
+      }else{
+        e.y-=3.2;e.x+=e.v*0.4;
+        if(e.y<=e.base){e.dive=0;e.y=e.base;}
+      }
+      if(!P.dead&&playerHit(e.x-14,e.y-10,28,20))die();
+    }else if(e.type==='snake'){
+      if(e.st===undefined){e.st='coil';e.y=e.base;e.tm=0;}
+      if(e.st==='coil'){
+        e.y=e.base;
+        if(!P.dead&&Math.abs(P.x-e.x)<46&&P.y>e.y+60)e.st='drop';
+      }else if(e.st==='drop'){
+        e.y+=5;if(e.y>=400){e.y=400;e.st='hunt';e.tm=90;}
+      }else if(e.st==='hunt'){
+        e.x+=P.x>e.x?0.8:-0.8;
+        if(--e.tm<=0)e.st='up';
+      }else{
+        e.y-=3;if(e.y<=e.base){e.y=e.base;e.st='coil';}
+      }
+      if(!P.dead&&playerHit(e.x-12,e.y-30,24,30))die();
+    }else if(e.type==='lavablob'){
+      if(e.hop===undefined){e.hop=0;e.y=420;}
+      e.x+=e.v;if(e.x<e.min||e.x>e.max){e.v=-e.v;e.x+=e.v;}
+      e.hop=(e.hop+0.014)%1;
+      e.y=420-Math.sin(e.hop*Math.PI)*46;
+      if(!P.dead&&playerHit(e.x-14,e.y-26,28,26))die();
+    }
+  }
   for(const h of roomHazards(G.room))if(playerHit(h[0]+4,h[1]+4,h[2]-8,h[3]-4))die();
   if(G.room==='6,1'&&!flags.defused&&G.mode==='play'){
     if(--G.ballT<=0){G.ballT=150+Math.random()*60;G.balls.push({x:630,y:410,vx:-3.4});snd(80,0.25,'sawtooth',50,0.12);G.shake=6;
@@ -490,8 +616,46 @@ function updateEnemies(){
     G.balls=G.balls.filter(b=>b.x>-20);
   }
   if(G.room==='6,1'&&flags.defused&&!P.dead&&Math.abs(P.x-470)<40&&P.ground){G.mode='ending';G.scene=0;SFX.ok();}
+  // temple floor-tile puzzle: step sun, moon, stars in the mural's order
+  if(G.room==='thall'&&P.ground&&!P.dead){
+    const tiles=[[250,320,'sun'],[380,440,'moon'],[510,570,'stars']];
+    for(const [x0,x1,id] of tiles){
+      if(P.x>=x0&&P.x<=x1&&G.lastTile!==id){
+        G.lastTile=id;
+        if(!G.tileSeq)G.tileSeq=[];
+        if(!flags.tilesOK&&G.tileSeq[G.tileSeq.length-1]!==id){
+          G.tileSeq.push(id);SFX.pick();
+          if(G.tileSeq.length>=3){
+            if(G.tileSeq.join()===['sun','moon','stars'].join()){
+              flags.tilesOK=true;G.tileSeq=[];SFX.ok();
+              say('rusty',"Sun... moon... stars! Deep in the temple, stone grinds — the inner door is open!");
+            }else{
+              G.tileSeq=[];G.shake=8;snd(90,0.3,'sawtooth',60,0.1);
+              say('rusty',"The tiles sink and reset with a grinding clunk. Wrong order — the mural must hold the answer.");
+            }
+          }
+        }
+      }
+    }
+    if((P.x<250||P.x>570||(P.x>320&&P.x<380)||(P.x>440&&P.x<510)))G.lastTile=null;
+  }
+  // hot ash floor: lethal after a moment unless the boots are worn
+  if(G.room==='ashfield'&&P.ground&&!P.dead&&P.y>=415){
+    if(flags.boots){G.ashT=0;}
+    else{
+      G.ashT=(G.ashT||0)+1;
+      if(G.ashT===20)say('rusty',"OW! The ash is burning through my boots — I mean, through my FEET!");
+      if(G.ashT>55)die();
+    }
+  }else G.ashT=0;
+  // steam vents: timed eruptions
+  if(G.room==='vents'&&!P.dead){
+    for(const vx of [190,420,650]){
+      if((G.t+vx)%180<68&&playerHit(vx-17,290,34,130))die();
+    }
+  }
   const cs=r.coins||[];
-  cs.forEach((c,i)=>{const id=G.room+':'+i;if(!G.taken[id]&&Math.abs(P.x-c[0])<22&&Math.abs(P.y-25-c[1])<34){G.taken[id]=1;G.coins++;SFX.coin();
+  cs.forEach((c,i)=>{const id=G.room+':'+i;if(!G.taken[id]&&Math.abs(P.x-c[0])<22&&Math.abs(P.y-25-c[1])<34){G.taken[id]=1;G.coins++;SFX.coin();if(G.coins%10===0){G.lives++;snd(880,0.18,'triangle',60);snd(1320,0.25,'triangle',50);}
     for(let k=0;k<6;k++)G.parts.push({x:c[0],y:c[1],vx:(Math.random()-.5)*3,vy:-Math.random()*3,l:25,c:'#ffd84a'});}});
   for(const p of G.parts){p.x+=p.vx;p.y+=p.vy;p.vy+=0.08;p.l--;}
   G.parts=G.parts.filter(p=>p.l>0);
@@ -767,6 +931,79 @@ function drawFixtures(){
     cx.fillStyle='#b6823d';cx.fillRect(576,373,22,47);cx.fillStyle=beaconOn?'#ffde77':'#33242a';cx.fillRect(570,362,34,14);
     sign(beaconOn?'BEACON LIT':'LAMP IGNITER',588,345);
   }
+  if(key==='jdeep'&&!flags.vinesGone){
+    cx.strokeStyle='#2e6b2a';cx.lineWidth=7;
+    for(let x=745;x<800;x+=14){
+      cx.beginPath();cx.moveTo(x,0);cx.quadraticCurveTo(x+(x%3?12:-10),240,x,480);cx.stroke();
+    }
+    cx.lineWidth=4;
+    for(let y=30;y<480;y+=46){cx.beginPath();cx.moveTo(742,y);cx.quadraticCurveTo(770,y+18,799,y+4);cx.stroke();}
+    sign('THICK VINES',770,200);
+  }
+  if(key==='templegate'){
+    if(IMG.sp_statue&&IMG.sp_statue.complete){
+      cx.save();cx.globalAlpha=0.25;cx.fillStyle='#000';
+      cx.beginPath();cx.ellipse(415,418,34,7,0,0,7);cx.fill();cx.restore();
+      drawImgFeet(IMG.sp_statue,415,420,false);
+    }
+    if(flags.templeOpen){drawItem('idol',414,344);sign('THE DOOR STANDS OPEN',415,240);}
+    else sign("THE STATUE HAS EMPTY HANDS",415,240);
+  }
+  if(key==='thall'){
+    const glyphs=[['sun',285,'#ffd84a'],['moon',410,'#c8d8e8'],['stars',540,'#a8b8ff']];
+    const order=G.tileSeq||[];
+    glyphs.forEach(([g,gx,col],gi)=>{
+      const lit=flags.tilesOK||order.includes(g);
+      cx.fillStyle=lit?'#5a5444':'#4a463c';cx.fillRect(gx-32,404,64,16);
+      cx.strokeStyle=lit?col:'#6a6658';cx.lineWidth=2;cx.strokeRect(gx-32,404,64,16);
+      cx.fillStyle=lit?col:'#7a7666';cx.font='bold 13px monospace';cx.textAlign='center';
+      cx.fillText(g==='sun'?'☀':g==='moon'?'☾':'✦',gx,417);cx.textAlign='left';
+    });
+    sign(flags.tilesOK?'THE INNER DOOR IS OPEN':'SUN · MOON · STARS — IN WHAT ORDER?',410,380);
+  }
+  if(key==='tmirror'){
+    cx.strokeStyle='rgba(255,240,180,0.5)';cx.lineWidth=10;
+    cx.beginPath();cx.moveTo(120,60);cx.lineTo(flags.mirror?660:400,flags.mirror?200:330);cx.stroke();
+    cx.fillStyle='#8a6a20';cx.fillRect(392,330,18,40);
+    if(flags.mirror){cx.strokeStyle='rgba(255,240,180,0.45)';cx.lineWidth=7;cx.beginPath();cx.moveTo(400,330);cx.lineTo(660,240);cx.stroke();}
+    sign(flags.mirror?'LIGHT REACHES THE SANCTUM DOOR':'THE BRACKET IS EMPTY',400,300);
+  }
+  if(key==='forge'){
+    if(flags.forgeLit){
+      cx.fillStyle='#ff9a30';cx.beginPath();cx.arc(300,370,34,0,7);cx.fill();
+      cx.fillStyle='#ffd84a';cx.beginPath();cx.arc(300,376,20,0,7);cx.fill();
+      sign(flags.forged?'THE FIRE MEDALLION IS FORGED':'THE FORGE ROARS',300,300);
+    }else sign('THE FORGE IS COLD — NO DRAUGHT',300,300);
+  }
+  if(key==='lhbase'){
+    cx.strokeStyle='#5a4a34';cx.lineWidth=5;
+    cx.beginPath();cx.moveTo(700,60);cx.lineTo(700,flags.crankIn&&flags.oiled?300:180);cx.stroke();
+    cx.fillStyle='#6a5a44';const ly=flags.crankIn&&flags.oiled?280:150;
+    cx.fillRect(660,ly,80,14);cx.strokeRect(660,ly,80,14);
+    sign(flags.crankIn&&flags.oiled?'THE LIFT RUNS':'LIFT — SEIZED AND HANDLELESS',700,120);
+  }
+  if(key==='lhmid'){
+    cx.fillStyle=flags.lensClean?'rgba(255,250,220,0.9)':'rgba(150,150,140,0.7)';
+    cx.beginPath();cx.arc(460,200,52,0,7);cx.fill();
+    cx.strokeStyle='#8a6a20';cx.lineWidth=4;cx.stroke();
+    sign(flags.lensClean?'THE LENS SHINES':'THE GREAT LENS IS GRIMY',460,300);
+  }
+  if(key==='vents'){
+    for(const vx of [190,420,650]){
+      const on=(t+vx)%180<68;
+      cx.fillStyle='#5a5650';cx.fillRect(vx-20,410,40,12);
+      if(on){
+        const grad=cx.createLinearGradient(vx,290,vx,420);
+        grad.addColorStop(0,'rgba(240,240,240,0.05)');grad.addColorStop(1,'rgba(240,240,240,0.75)');
+        cx.fillStyle=grad;cx.fillRect(vx-15,290,30,120);
+      }
+    }
+    sign('THE VENTS BREATHE ON A RHYTHM',400,120);
+  }
+  if(key==='ashfield'){
+    cx.fillStyle='rgba(255,120,30,0.25)';cx.fillRect(0,414,800,8);
+    sign(flags.boots?'THE ASH IS HARMLESS IN THESE BOOTS':'THE ASH GLOWS — BARE FEET BEWARE',400,300);
+  }
   if(key==='tdock'){
     cx.strokeStyle='#3a2a18';cx.lineWidth=5;cx.beginPath();cx.moveTo(420,60);cx.lineTo(420,flags.crane?250:140);cx.stroke();
     const cy=flags.crane?250:140;
@@ -804,8 +1041,9 @@ function drawFixtures(){
     if(key===b&&key!=='1,1')sign('‹',20,rooms().plats[0].y-24);
   }
 }
-const NPCFACE={granny:'L',mayor:'R',cobbler:'L',polly:'L',guard:'L',cat:'L',bill:'L',sal:'L'};
-const NPCIMG={granny:'npc_granny_gull',mayor:'npc_mayor_pumice',polly:'npc_polly_parrot',cobbler:'npc_cobbler_crabbe',guard:'npc_guard_snoozle',cat:'npc_cat'};
+const NPCFACE={granny:'L',mayor:'R',cobbler:'L',polly:'L',guard:'L',cat:'L',bill:'L',sal:'L',monkey:'L',smith:'L',keepern:'L'};
+const NPCIMG={granny:'npc_granny_gull',mayor:'npc_mayor_pumice',polly:'npc_polly_parrot',cobbler:'npc_cobbler_crabbe',guard:'npc_guard_snoozle',cat:'npc_cat',monkey:'npc_monkey_mo',smith:'npc_smith_ember',keepern:'npc_keeper_lumen'
+};
 function drawImgFeet(img,x,y,flip,alpha=1){if(!img.complete)return;cx.save();cx.globalAlpha=alpha;cx.translate(x,y);if(flip)cx.scale(-1,1);cx.drawImage(img,-img.width/2,-img.height);cx.restore();}
 function drawRusty(x,y,anim,fr,flip,rot=0,underwater=false){
   const s=IMG.rusty;if(!s.complete)return;const row=ANIM[anim][0];
@@ -835,7 +1073,15 @@ function drawWorld(){
     if(n.id==='wick'&&!flags.wick){cx.fillStyle='rgba(0,0,0,0.45)';cx.fillRect(n.x-15,n.y-40,30,24);}
     if(Math.abs(P.x-n.x)<90&&Math.abs(P.y-n.y)<50&&G.mode==='play'){const ni=IMG[NPCIMG[n.id]||n.id];cx.fillStyle='#fff';cx.font='bold 11px monospace';cx.textAlign='center';cx.fillText('[E]',n.x,n.y-(ni?ni.height:60)-6);cx.textAlign='left';}
   }
-  for(const rat of rooms().rats||[]){cx.fillStyle='rgba(8,14,8,0.25)';cx.beginPath();cx.ellipse(rat.x,423,14,4,0,0,7);cx.fill();}for(const rat of rooms().rats||[])drawImgFeet(IMG.rat,rat.x,420+Math.abs(Math.sin(t*0.2))*-2,rat.v>0);
+  for(const e of enemyList(rooms())){cx.fillStyle='rgba(8,14,8,0.25)';cx.beginPath();cx.ellipse(e.x,423,14,4,0,0,7);cx.fill();}
+  for(const e of enemyList(rooms())){
+    if(e.type==='rat')drawImgFeet(IMG.rat,e.x,420+Math.abs(Math.sin(t*0.2))*-2,e.v>0);
+    else if(e.type==='crab')drawImgFeet(IMG.enemy_crab,e.x,418+Math.abs(Math.sin(t*0.3))*-2,e.v<0);
+    else if(e.type==='bat')drawImgFeet(IMG.enemy_bat,e.x,e.y+16,e.v<0);
+    else if(e.type==='seagull')drawImgFeet(IMG.enemy_seagull,e.x,e.y+20,e.v>0);
+    else if(e.type==='snake')drawImgFeet(IMG.enemy_snake,e.x,e.y+28,false);
+    else if(e.type==='lavablob')drawImgFeet(IMG.enemy_lavablob,e.x,e.y+2,e.v<0);
+  }
   for(const b of G.balls){cx.fillStyle='#222';cx.beginPath();cx.arc(b.x,b.y,10,0,7);cx.fill();cx.fillStyle='#666';cx.beginPath();cx.arc(b.x-3,b.y-3,3,0,7);cx.fill();}
   if(playing){
     if(P.dead){const f=P.dead<20?1:P.dead<55?2:P.dead<90?3:4;drawRusty(P.x,P.y,'act',f,P.face<0);}
@@ -859,7 +1105,7 @@ function drawHUD(){
   cx.fillStyle='#9a8660';cx.font='11px monospace';cx.fillText('Arrows move · Space jump',618,H+30);cx.fillText('E act/use · M map · N mute'+(window.MUTE?' [MUTED]':''),618,H+48);
 }
 function wrap(text,maxW){const words=text.split(' '),lines=[];let l='';for(const w of words){const t=l?l+' '+w:w;if(cx.measureText(t).width>maxW){lines.push(l);l=w;}else l=t;}if(l)lines.push(l);return lines;}
-const NAMES={rusty:'Rusty',bill:'Barnacle Bill',sal:'Sal',wick:'Wick',admiral:'Admiral Ironclad',granny:'Granny Gull',mayor:'Mayor Pumice',polly:'Polly',cobbler:'Cobbler Crabbe',guard:'Guard Snoozle',cat:'The dock cat'};
+const NAMES={rusty:'Rusty',bill:'Barnacle Bill',sal:'Sal',wick:'Wick',admiral:'Admiral Ironclad',granny:'Granny Gull',mayor:'Mayor Pumice',polly:'Polly',cobbler:'Cobbler Crabbe',guard:'Guard Snoozle',cat:'The dock cat',monkey:'Monkey Mo',smith:'Smith Ember',keepern:'Keeper Lumen'};
 function drawDialog(){
   const d=G.dialog[0];const bx=40,by=300,bw=720,bh=160;
   cx.fillStyle='rgba(20,10,4,0.92)';cx.fillRect(bx,by,bw,bh);cx.strokeStyle='#ffd84a';cx.lineWidth=4;cx.strokeRect(bx,by,bw,bh);
@@ -1060,8 +1306,8 @@ function updateCut(skip){
 
 
 // ---------- map ----------
-const MAPPOS={'crater':[2,0],'slag':[2,2],'0,1':[4,2],'1,0':[6,0],'1,1':[6,2],'2,0':[8,0],'2,1':[8,2],'3,1':[10,2],'dockside':[11,2],'tsquare':[12,1],'tmarket':[13,2],'4,1':[14,1],'cliff':[15,2],'point':[16,2],'keeper':[16,0],'lamp':[18,0],'wreck':[15,4],'salvage':[17,4],'tide':[19,4],'pearl':[21,4],'5,1':[15,6],'quarter':[17,6],'stores':[19,6],'brig':[21,6],'6,1':[23,6],'roofs':[11,0],'tdock':[13,4],'tchapel':[12,4],'tjail':[10,4],'twall':[9,1],'lookout':[14,0],'cove':[8,4],'dunes':[7,4],'shallows':[6,4],'rockpool':[9,5],'tcellar':[14,4]};
-const MAPLINKS=[['crater','slag'],['slag','0,1'],['0,1','1,1'],['1,0','1,1'],['1,1','2,1'],['2,0','2,1'],['2,1','3,1'],['3,1','dockside'],['dockside','tsquare'],['tsquare','tmarket'],['tmarket','4,1'],['dockside','roofs'],['tsquare','tchapel'],['tsquare','tjail'],['tmarket','tdock'],['dockside','twall'],['twall','lookout'],['lookout','cliff'],['2,1','cove'],['cove','dunes'],['dunes','shallows'],['cove','rockpool'],['4,1','tcellar'],['4,1','cliff'],['cliff','point'],['point','keeper'],['keeper','lamp'],['point','wreck'],['wreck','salvage'],['salvage','tide'],['tide','pearl'],['5,1','quarter'],['quarter','stores'],['stores','brig'],['brig','6,1']];
+const MAPPOS={'crater':[2,0],'slag':[2,2],'0,1':[4,2],'1,0':[6,0],'1,1':[6,2],'2,0':[8,0],'2,1':[8,2],'3,1':[10,2],'dockside':[11,2],'tsquare':[12,1],'tmarket':[13,2],'4,1':[14,1],'cliff':[15,2],'point':[16,2],'keeper':[16,0],'lamp':[18,0],'wreck':[15,4],'salvage':[17,4],'tide':[19,4],'pearl':[21,4],'5,1':[15,6],'quarter':[17,6],'stores':[19,6],'brig':[21,6],'6,1':[23,6],'roofs':[11,0],'tdock':[13,4],'tchapel':[12,4],'tjail':[10,4],'twall':[9,1],'lookout':[14,0],'cove':[8,4],'dunes':[7,4],'shallows':[6,4],'rockpool':[9,5],'tcellar':[14,4],'jdeep':[6,4],'templegate':[5,5],'thall':[4,5],'tmural':[4,7],'tmirror':[3,5],'tsanctum':[2,5],'ashfield':[0,2],'vents':[0,4],'forge':[0,6],'lhbase':[16,3],'lhmid':[17,1],'jriver':[5,4],'jshrine':[5,7],'overlook':[1,1]};
+const MAPLINKS=[['crater','slag'],['slag','0,1'],['0,1','1,1'],['1,0','1,1'],['1,1','2,1'],['2,0','2,1'],['2,1','3,1'],['3,1','dockside'],['dockside','tsquare'],['tsquare','tmarket'],['tmarket','4,1'],['dockside','roofs'],['tsquare','tchapel'],['tsquare','tjail'],['tmarket','tdock'],['dockside','twall'],['twall','lookout'],['lookout','cliff'],['2,1','cove'],['cove','dunes'],['dunes','shallows'],['cove','rockpool'],['4,1','tcellar'],['4,1','cliff'],['cliff','point'],['point','keeper'],['keeper','lamp'],['point','wreck'],['wreck','salvage'],['salvage','tide'],['tide','pearl'],['5,1','quarter'],['quarter','stores'],['stores','brig'],['brig','6,1'],['2,0','jdeep'],['jdeep','templegate'],['templegate','thall'],['thall','tmural'],['thall','tmirror'],['tmirror','tsanctum'],['crater','ashfield'],['ashfield','vents'],['vents','forge'],['keeper','lhbase'],['lhbase','lhmid'],['lhmid','lamp'],['jdeep','jriver'],['jriver','templegate'],['templegate','jshrine'],['ashfield','overlook']];
 function drawMap(){
   cx.fillStyle='#2a1c10';cx.fillRect(0,0,W,H+HUD);
   cx.fillStyle='#e8d8ae';cx.fillRect(30,26,740,420);

@@ -61,8 +61,8 @@ try{
     }
   }
   assert.deepEqual(errors,[]);
-  assert.equal(result.roomCount,36);
-  assert.equal(result.visited.length,36);
+  assert.equal(result.roomCount,50);
+  assert.equal(result.visited.length,50);
   assert.equal(result.mode,'win');
   console.log(`Chrome route: ${result.visited.length} rooms, ${result.coins}/${result.total} optional doubloons on route, ${result.lives} lives, ending reached, 0 page exceptions.`);
   console.log(`Checked visible pixel changes for ${result.changes} puzzle states.`);
@@ -76,12 +76,12 @@ function route(save){
   const shots=window.routeShots={},visited=new Set();
   let action='',changes=0;
   function check(ok,message){
-    if(!ok)throw new Error(action+': '+message+' @ '+G.room+' ('+P.x.toFixed(1)+', '+P.y.toFixed(1)+') '+G.mode+' / '+G.inv.join(','));
+    if(!ok)throw new Error(action+': '+message+' deaths:'+(window.deaths||[]).join('|')+' @ '+G.room+' ('+P.x.toFixed(1)+', '+P.y.toFixed(1)+') '+G.mode+' L'+G.lives+' / '+G.inv.join(','));
   }
   function frame(keys='',tap=''){
     for(const k of 'LRUDJAX')K[k]=keys.includes(k);
     if(tap)pressed[tap]=true;
-    step();
+    step();if(P.dead===1){(window.deaths=window.deaths||[]).push(G.room);}
     const bg=ROOMS[G.room].bg;
     if(G.mode==='play'&&!shots[bg]&&P.ground&&!P.dead&&!P.inv&&!G.shake&&P.x>75&&P.x<725&&(bg!=='cave'||flags.wick))shot(bg);
   }
@@ -137,7 +137,7 @@ function route(save){
     action='cross rat patrol '+dir;
     for(let i=0;i<455&&!done();i++){
       quiet();if(P.dead){frame();continue;}
-      const rat=rooms().rats[0],distance=(rat.x-P.x)*(dir==='R'?1:-1);
+      const rat=(rooms().rats||[])[0]||{x:-9999},distance=(rat.x-P.x)*(dir==='R'?1:-1);
       if(P.ground&&distance>0&&distance<91)frame(dir+'J','J');else frame(dir+'J');
     }
     check(done(),'rat patrol not crossed');
@@ -159,6 +159,51 @@ function route(save){
     check(i>=0,'option missing: '+G.menu.opts.map(o=>o.t).join('; '));
     for(let j=0;j<i;j++)frame('','D');
     frame('','A');quiet();here();
+  }
+  function scamper(x){
+    action='scamper to '+x;
+    for(let i=0;i<410;i++){
+      quiet();
+      if(P.dead){frame();continue;}
+      if(Math.abs(P.x-x)<8){tick(4);return;}
+      frame((P.x<x?'R':'L')+'J');
+    }
+    check(false,'could not scamper to x');
+  }
+  function blobwalk(x){
+    action='blobwalk to '+x;
+    for(let i=0;i<700;i++){
+      quiet();if(P.dead){frame();continue;}
+      if(Math.abs(P.x-x)<8){tick(4);return;}
+      const dir=P.x<x?1:-1;
+      const blobs=enemyList(rooms()).filter(e=>e.type==='lavablob');
+      const threat=blobs.find(b=>Math.abs(b.x-P.x)<90);
+      if(threat&&threat.y<390){tick(3);continue;}
+      frame((dir>0?'R':'L')+'J');
+    }
+    check(false,'could not blobwalk to x');
+  }
+  function ventpass(vx){
+    action='pass vent '+vx;
+    for(let i=0;i<400;i++){
+      quiet();if(P.dead){frame();continue;}
+      if(P.x>vx+45)return;
+      if(P.x<vx-60){frame('R');continue;}
+      if((G.t+vx)%180<68){tick(4);continue;}
+      frame('R');
+    }
+    check(false,'vent not passed');
+  }
+  function ventpassL(vx){
+    action='pass vent '+vx+' west';
+    for(let i=0;i<400;i++){
+      quiet();if(P.dead){frame();continue;}
+      if(P.x<vx-45)return;
+      if(P.x>vx+60){frame('L');continue;}
+      if((G.t+vx)%180<68){tick(4);continue;}
+      frame('L');
+    }
+    check(false,'vent not passed west');
   }
   function pick(id){choose('Pick up '+ITEMS[id].name);check(G.inv.includes(id),'item not collected');}
   function use(id){choose('Use / drop '+ITEMS[id].name);check(!items.some(it=>it.room===G.room&&it.id===id),'item dropped instead of used');}
@@ -212,6 +257,7 @@ function route(save){
   walk(120);choose('Back: Gullwatch Square');
   edge('R','tmarket');walk(620);choose('Down to the old dock');here();
   walk(400);statePair('dock-crane',[380,50,100,340],()=>use('lever'));
+  walk(550);jump('',85);pick('heatboots');use('heatboots');check(flags.boots,'boots not worn');
   walk(150);choose('Back: Market Row');
   edge('R','4,1');here();
   edge('R','cliff');edge('R','point');walk(160);pick('crowbar');walk(280);choose('Wreck steps');
@@ -230,22 +276,100 @@ function route(save){
   patrol('L',()=>P.x<310);waitGround();walk(74);statePair('jungle-gate',[23,200,78,194],()=>use('key'));
   patrol('R',()=>P.x>655);waitGround();
   walk(665);if(P.y>330)jump('',85);pick('rope');
-  patrol('L',()=>P.x<310);waitGround();walk(300);statePair('rope-ladder',[282,26,38,300],()=>use('rope'));edge('L','0,1');
+  patrol('L',()=>P.x<310);waitGround();walk(300);statePair('rope-ladder',[282,26,38,300],()=>use('rope'));
+  patrol('L',()=>P.x<310);waitGround();
+  edge('L','0,1');
   walk(640);statePair('cave-light',[200,175,300,235],()=>{choose('Talk to Wick');choose('Light Wick');tick(53);quiet();here();});
   walk(448);jump('L');walk(65);jump('',90);walk(110);pick('powder');
   edge('L','slag');walk(580);statePair('lava-crossing',[270,421,255,50],()=>use('water'));
-  edge('L','crater');walk(375);jump('',65);jump('R',65);walk(515);pick('ember');
-  edge('R','slag');edge('R','0,1');walk(300);jump('R');edge('R','1,1');
+  edge('L','crater');edge('R','slag');edge('R','0,1');walk(300);jump('R');edge('R','1,1');
   walk(300);tick(235,'U');check(G.room==='1,0'&&P.ground,'fort ladder did not complete');here();
   walk(550);statePair('fort-powder',[501,274,125,25],()=>use('powder'));
   walk(300);tick(235,'D');check(G.room==='1,1'&&P.ground,'jungle ladder did not complete');
+  // ---- jungle ruins expedition ----
+  edge('R','2,1');walk(700);pick('banana');
+  walk(590);jump('',70);jump('R',70);walk(664);jump('L',70);walk(571);jump('R',70);walk(694);jump('',70);
+  jump();check(G.room==='2,0','palm climb for trail failed');waitGround();here();
+  walk(700);pick('machete');choose('Deep jungle trail');here();
+  scamper(560);use('banana');check(G.inv.includes('idol'),'idol not granted by Monkey Mo');
+  scamper(660);use('machete');check(flags.vinesGone,'vines not cut');
+  edge('R','jriver');here();scamper(720);edge('R','templegate');here();
+  walk(150);choose('Shrine alcove');here();
+  walk(650);choose('Back: The Temple Gate');
+  walk(400);use('idol');check(flags.templeOpen,'temple not opened');
+  walk(620);choose('Temple entrance');here();
+  walk(285);tick(8);walk(410);tick(8);walk(540);tick(10);
+  check(flags.tilesOK,'tile order puzzle did not open the inner door');
+  walk(120);choose('Mural room');here();
+  walk(500);pick('mirrorshard');
+  walk(400);choose('Back: The Temple Hall');
+  walk(680);choose('Inner door');here();
+  walk(420);use('mirrorshard');check(flags.mirror,'mirror beam not restored');
+  walk(680);choose('Sanctum door');here();
+  walk(400);choose('Pick up the Sun Medallion');check(flags.sunMed,'sun medallion not claimed');
+  walk(400);choose('Back: The Mirror Chamber');
+  walk(90);choose('Back: The Temple Hall');
+  walk(90);choose('Back: The Temple Gate');
+  edge('L','jriver');scamper(60);edge('L','jdeep');scamper(90);
+  walk(90);choose('Back: The Palm Tops');
+  walk(45);waitGround();check(G.room==='2,1','did not drop back to beach after jungle');
+  edge('L','1,1');
+  // ---- volcano forge expedition ----
+  walk(300);tick(235,'U');check(G.room==='1,0'&&P.ground,'fort ladder for bellows failed');
+  walk(200);pick('bellows');
+  walk(300);tick(235,'D');check(G.room==='1,1'&&P.ground,'jungle ladder after bellows failed');
+  patrol('L',()=>G.room==='0,1');here();
+  walk(448);jump('L');walk(65);edge('L','slag');here();
+  walk(140);pick('ironore');
+  edge('L','crater');here();
+  edge('L','ashfield');here();
+  blobwalk(80);choose('Caldera rim path');here();
+  walk(700);choose('Back: The Ash Flats');
+  scamper(60);edge('L','vents');here();
+  ventpassL(650);
+  walk(620);choose('Forge door');here();
+  walk(300);use('bellows');check(flags.forgeLit,'forge not lit');
+  use('ironore');check(flags.fireMed,'fire medallion not forged');
+  walk(90);choose('Back: The Steam Vents');
+  ventpass(650);
+  walk(760);edge('R','ashfield');blobwalk(730);edge('R','crater');
+  walk(375);jump('',65);jump('R',65);walk(515);pick('ember');
+  walk(760);edge('R','slag');edge('R','0,1');
+  walk(300);jump('R');walk(640);
+  patrol('R',()=>G.room==='1,1');
   patrol('R',()=>G.room==='2,1');edge('R','3,1');edge('R','dockside');edge('R','tsquare');edge('R','tmarket');edge('R','4,1');edge('R','cliff');edge('R','point');edge('R','keeper');edge('R','lamp');
   walk(580);statePair('beacon-lamp',[330,5,182,130],()=>{
     use('ember');check(G.mode==='cut','beacon scene did not open');
     tick(76);shot('scene-beacon-ignition');tick(78);shot('scene-beacon-signal');tick(36);quiet();
     check(G.mode==='play','beacon scene did not finish');
   });
-  edge('L','keeper');edge('L','point');edge('L','cliff');edge('L','4,1');edge('L','tmarket');edge('L','tsquare');edge('L','dockside');edge('L','3,1');edge('L','2,1');edge('L','1,1');
+  edge('L','keeper');edge('L','point');edge('L','cliff');edge('L','4,1');edge('L','tmarket');
+  // ---- lighthouse interior sweep: stash the token, fetch crank+oil, fix the lift ----
+  walk(400);choose('Use / drop a brass signal token');check(!G.inv.includes('token'),'token should be stashed');
+  walk(620);choose('Down to the old dock');
+  walk(350);pick('crank');walk(120);pick('lampoil');
+  walk(150);choose('Back: Market Row');
+  edge('R','4,1');edge('R','cliff');edge('R','point');edge('R','keeper');
+  walk(150);choose('Lighthouse door');here();
+  walk(700);use('crank');check(flags.crankIn,'crank not fitted');
+  use('lampoil');check(flags.oiled,'gears not oiled');
+  walk(210);jump('',80);pick('telescope');
+  walk(700);choose('Ride the lift');here();
+  walk(90);choose('Back: The Lighthouse Base');
+  walk(90);choose('Back: The Keeper');
+  edge('L','point');edge('L','cliff');edge('L','4,1');edge('L','tmarket');edge('L','tsquare');edge('L','dockside');
+  walk(390);choose('Catnip ladder');here();
+  walk(200);pick('lenscloth');
+  walk(390);choose('Back: Gullwatch Dockside');
+  edge('R','tsquare');edge('R','tmarket');edge('R','4,1');edge('R','cliff');edge('R','point');edge('R','keeper');
+  walk(150);choose('Lighthouse door');
+  walk(700);choose('Ride the lift');
+  walk(460);use('lenscloth');check(flags.lensClean,'lens not cleaned');
+  walk(700);choose('Up to the beacon');here();
+  walk(480);use('telescope');check(flags.spotted,'flagship not spotted');
+  edge('L','keeper');edge('L','point');edge('L','cliff');edge('L','4,1');edge('L','tmarket');
+  walk(400);pick('token');check(G.inv.includes('token'),'token not recovered');
+  edge('L','tsquare');edge('L','dockside');edge('L','3,1');edge('L','2,1');edge('L','1,1');
   patrol('L',()=>P.x<310);waitGround();
   walk(300);tick(235,'U');check(G.room==='1,0'&&P.ground,'fort ladder did not complete on return');
   walk(550);choose('Climb into the cannon');check(G.mode==='cut','launch scene did not open');
